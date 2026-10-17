@@ -34,6 +34,7 @@ public:
     Job* job(const QString& id);
     std::vector<Job>& jobs() { return jobs_; }
     const std::vector<Job>& jobs() const { return jobs_; }
+    void append(Job job);
     void refresh();
     void replace(std::vector<Job> jobs);
     void removeIds(const QStringList& ids);

@@ -52,6 +52,14 @@ ApplicationWindow {
             selectedJob = null
         }
     }
+    function reconcileSelection() {
+        let valid = []
+        for (let i = 0; i < selectedIdsList.length; ++i)
+            if (jobById(selectedIdsList[i])) valid.push(selectedIdsList[i])
+        selectedIdsList = valid
+        selectedJob = selectedId === "" ? null : jobById(selectedId)
+        if (!selectedJob) selectedId = ""
+    }
 
     color: darkMode ? "#202020" : "#f5f6f8"
     palette.window: darkMode ? "#202020" : "#f5f6f8"
@@ -66,6 +74,28 @@ ApplicationWindow {
     palette.highlight: "#2563eb"
     palette.highlightedText: "white"
 
+    background: Item {
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: root.darkMode ? "#171b25" : "#eff3fa" }
+                GradientStop { position: 1.0; color: root.darkMode ? "#202736" : "#e8edf6" }
+            }
+        }
+        Rectangle {
+            width: 500; height: 500; radius: 250
+            x: parent.width - 340; y: -210
+            color: root.darkMode ? Qt.rgba(0.23, 0.34, 0.66, 0.24) : Qt.rgba(0.25, 0.48, 0.95, 0.11)
+            Behavior on color { ColorAnimation { duration: 240 } }
+        }
+        Rectangle {
+            width: 420; height: 420; radius: 210
+            x: -210; y: parent.height - 330
+            color: root.darkMode ? Qt.rgba(0.12, 0.42, 0.48, 0.13) : Qt.rgba(0.22, 0.67, 0.75, 0.09)
+            Behavior on color { ColorAnimation { duration: 280 } }
+        }
+    }
+
     Component.onCompleted: {
         themeChoice = savedTheme
         themeBox.currentIndex = savedTheme === "light" ? 1 : savedTheme === "dark" ? 2 : 0
@@ -76,14 +106,8 @@ ApplicationWindow {
 
     Connections {
         target: root.controller.queue
-        function onModelReset() {
-            let valid = []
-            for (let i = 0; i < root.selectedIdsList.length; ++i)
-                if (root.jobById(root.selectedIdsList[i])) valid.push(root.selectedIdsList[i])
-            root.selectedIdsList = valid
-            root.selectedJob = root.selectedId === "" ? null : root.jobById(root.selectedId)
-            if (!root.selectedJob) root.selectedId = ""
-        }
+        function onModelReset() { root.reconcileSelection() }
+        function onRowsRemoved() { root.reconcileSelection() }
         function onDataChanged() {
             if (root.selectedId !== "") root.selectedJob = root.jobById(root.selectedId)
         }
@@ -113,12 +137,23 @@ ApplicationWindow {
 
     header: ToolBar {
         implicitHeight: 64
+        background: Rectangle {
+            color: root.darkMode ? Qt.rgba(0.10, 0.12, 0.17, 0.78) : Qt.rgba(1, 1, 1, 0.64)
+            border.width: 1
+            border.color: root.darkMode ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.22, 0.34, 0.54, 0.08)
+            Behavior on color { ColorAnimation { duration: 220 } }
+        }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: 28; spacing: 14
             Label { text: "BitFold"; font.pixelSize: 25; font.weight: Font.DemiBold }
             Label { text: "Lossless file compression"; opacity: 0.65; Layout.alignment: Qt.AlignVCenter }
             Item { Layout.fillWidth: true }
-            Button { text: "Add files"; onClicked: filesDialog.open() }
+            Button {
+                text: "Add files"
+                onClicked: filesDialog.open()
+                scale: down ? 0.97 : hovered ? 1.025 : 1.0
+                Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            }
             ComboBox {
                 id: themeBox; Layout.preferredWidth: 115
                 model: ["System", "Light", "Dark"]
@@ -148,6 +183,13 @@ ApplicationWindow {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
         Frame {
             Layout.fillWidth: true
+            background: Rectangle {
+                radius: 16
+                color: root.darkMode ? Qt.rgba(0.12, 0.15, 0.21, 0.76) : Qt.rgba(1, 1, 1, 0.62)
+                border.width: 1
+                border.color: root.darkMode ? Qt.rgba(0.79, 0.85, 1, 0.12) : Qt.rgba(0.22, 0.34, 0.54, 0.12)
+                Behavior on color { ColorAnimation { duration: 220 } }
+            }
             RowLayout {
                 anchors.fill: parent; spacing: 14
                 Label { text: "Operation" }
@@ -167,6 +209,13 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 16
             Frame {
                 Layout.fillWidth: true; Layout.fillHeight: true
+                background: Rectangle {
+                    radius: 20
+                    color: root.darkMode ? Qt.rgba(0.11, 0.14, 0.20, 0.80) : Qt.rgba(1, 1, 1, 0.68)
+                    border.width: 1
+                    border.color: root.darkMode ? Qt.rgba(0.79, 0.85, 1, 0.13) : Qt.rgba(0.22, 0.34, 0.54, 0.13)
+                    Behavior on color { ColorAnimation { duration: 220 } }
+                }
                 ColumnLayout {
                     anchors.fill: parent; spacing: 10
                     RowLayout {
@@ -179,12 +228,21 @@ ApplicationWindow {
                         Button { text: "Details"; visible: root.width < 1100 && root.selectedId !== ""; onClicked: root.inspectorOpen = true }
                     }
                     Label { text: controller.queueCount ? "Select files to inspect their settings and results." : "Drop files here or choose Add files to get started."; opacity: 0.65 }
-                    Rectangle { Layout.fillWidth: true; height: 1; color: palette.mid }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: palette.mid }
                     Item {
                         Layout.fillWidth: true; Layout.fillHeight: true
                         ListView {
                             id: queueView; anchors.fill: parent; clip: true
                             model: controller.queue; boundsBehavior: Flickable.StopAtBounds
+                            add: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation { property: "opacity"; from: 0; duration: 170; easing.type: Easing.OutCubic }
+                                    NumberAnimation { property: "y"; from: 12; duration: 170; easing.type: Easing.OutCubic }
+                                }
+                            }
+                            displaced: Transition {
+                                NumberAnimation { properties: "x,y"; duration: 150; easing.type: Easing.OutCubic }
+                            }
                             delegate: QueueDelegate {
                                 width: queueView.width
                                 controller: root.controller
@@ -220,22 +278,53 @@ ApplicationWindow {
         width: Math.min(root.width - 40, 390); height: Math.min(root.height - 80, 610)
         visible: root.width < 1100 && root.inspectorOpen && root.selectedJob !== null
         onClosed: root.inspectorOpen = false
+        background: Rectangle {
+            radius: 20
+            color: root.darkMode ? Qt.rgba(0.12, 0.15, 0.21, 0.94) : Qt.rgba(1, 1, 1, 0.94)
+            border.width: 1
+            border.color: root.darkMode ? Qt.rgba(0.79, 0.85, 1, 0.16) : Qt.rgba(0.22, 0.34, 0.54, 0.16)
+        }
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 170; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 190; easing.type: Easing.OutCubic }
+            }
+        }
+        exit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; to: 0; duration: 130; easing.type: Easing.InCubic }
+                NumberAnimation { property: "scale"; to: 0.98; duration: 130; easing.type: Easing.InCubic }
+            }
+        }
         Inspector { anchors.fill: parent; controller: root.controller; job: root.selectedJob; showCloseButton: true; onCloseRequested: inspectorPopup.close() }
     }
 
     footer: ToolBar {
         implicitHeight: 82
+        background: Rectangle {
+            color: root.darkMode ? Qt.rgba(0.10, 0.12, 0.17, 0.82) : Qt.rgba(1, 1, 1, 0.72)
+            border.width: 1
+            border.color: root.darkMode ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.22, 0.34, 0.54, 0.08)
+            Behavior on color { ColorAnimation { duration: 220 } }
+        }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: 28; spacing: 14
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 3
                 Label { text: controller.activeName !== "" ? controller.activeName : controller.status; elide: Text.ElideRight; Layout.fillWidth: true }
-                ProgressBar { from: 0; to: 100; value: controller.overallProgress; Layout.fillWidth: true }
+                ProgressBar {
+                    from: 0; to: 100; value: controller.overallProgress; Layout.fillWidth: true
+                    Behavior on value { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                }
             }
             Label { text: controller.pendingCount + " queued · " + controller.successCount + " complete · " + controller.failedCount + " failed · " + controller.cancelledCount + " cancelled"; opacity: 0.65 }
             Button { text: "Retry unsuccessful"; enabled: !controller.busy && (controller.failedCount > 0 || controller.cancelledCount > 0); onClicked: controller.retryUnsuccessful() }
             Button { text: "Cancel"; enabled: controller.busy; onClicked: controller.cancel() }
-            Button { text: "Start batch"; enabled: controller.canStart; highlighted: controller.canStart; onClicked: controller.start() }
+            Button {
+                text: "Start batch"; enabled: controller.canStart; highlighted: controller.canStart; onClicked: controller.start()
+                scale: down ? 0.97 : hovered && enabled ? 1.025 : 1.0
+                Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            }
         }
     }
 }

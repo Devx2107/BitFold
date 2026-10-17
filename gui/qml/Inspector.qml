@@ -10,6 +10,13 @@ Frame {
     property bool showCloseButton: false
     signal closeRequested()
     padding: 16
+    background: Rectangle {
+        radius: 20
+        color: root.palette.window.hsvValue < 0.5 ? Qt.rgba(0.11, 0.14, 0.20, 0.90) : Qt.rgba(1, 1, 1, 0.82)
+        border.width: 1
+        border.color: root.palette.window.hsvValue < 0.5 ? Qt.rgba(0.79, 0.85, 1, 0.14) : Qt.rgba(0.22, 0.34, 0.54, 0.14)
+        Behavior on color { ColorAnimation { duration: 220 } }
+    }
 
     Item {
         anchors.fill: parent
@@ -71,7 +78,7 @@ Frame {
                     Button { text: "Copy path"; enabled: root.job !== null; onClicked: if (root.job) root.controller.copyOutputPath(root.job.jobId) }
                     Button { text: "Open folder"; enabled: root.job && root.job.state === "Completed"; onClicked: if (root.job) root.controller.openOutputFolder(root.job.jobId) }
                 }
-                Rectangle { Layout.fillWidth: true; height: 1; color: palette.mid }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: palette.mid }
                 Label { text: "RESULTS"; font.pixelSize: 11; opacity: 0.6 }
                 GridLayout {
                     columns: 2; Layout.fillWidth: true; visible: root.job && root.job.state === "Completed"

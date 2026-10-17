@@ -23,6 +23,13 @@ Item {
         color: row.selected ? Qt.rgba(0.15, 0.38, 0.85, 0.16) : hover.hovered ? Qt.rgba(0.5, 0.5, 0.5, 0.08) : "transparent"
         border.color: row.isActive ? "#2563eb" : "transparent"
         border.width: row.isActive ? 1 : 0
+        Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        Behavior on border.color { ColorAnimation { duration: 150 } }
+    }
+    Rectangle {
+        x: 1; width: 3; height: parent.height - 18; anchors.verticalCenter: parent.verticalCenter
+        radius: 2; color: "#3b82f6"; opacity: row.isActive ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 150 } }
     }
     HoverHandler { id: hover }
     TapHandler {
@@ -49,7 +56,10 @@ Item {
         Item { width: 125; height: parent.height
             Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width; spacing: 3
                 Label { text: row.status; color: row.state === "Failed" ? "#c42b1c" : row.state === "Completed" ? "#107c10" : row.state === "Cancelled" ? "#8a6200" : undefined; font.pixelSize: 12 }
-                ProgressBar { visible: row.state === "Processing"; value: row.progress / 100; width: parent.width; height: 4 }
+                ProgressBar {
+                    visible: row.state === "Processing"; value: row.progress / 100; width: parent.width; height: 4
+                    Behavior on value { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                }
             }
         }
     }

@@ -40,9 +40,29 @@ QHash<int, QByteArray> JobQueueModel::roleNames() const { return {{IdRole,"jobId
 const JobQueueModel::Job* JobQueueModel::job(const QString& id) const { for (const auto& item : jobs_) if (item.id.toString(QUuid::WithoutBraces) == id) return &item; return nullptr; }
 JobQueueModel::Job* JobQueueModel::job(const QString& id) { for (auto& item : jobs_) if (item.id.toString(QUuid::WithoutBraces) == id) return &item; return nullptr; }
 void JobQueueModel::refresh() { if (!jobs_.empty()) emit dataChanged(index(0), index(rowCount() - 1)); }
+void JobQueueModel::append(Job job) {
+    const int row = rowCount();
+    beginInsertRows({}, row, row);
+    jobs_.push_back(std::move(job));
+    endInsertRows();
+}
 void JobQueueModel::replace(std::vector<Job> jobs) { beginResetModel(); jobs_ = std::move(jobs); endResetModel(); }
-void JobQueueModel::removeIds(const QStringList& ids) { beginResetModel(); jobs_.erase(std::remove_if(jobs_.begin(), jobs_.end(), [&](const Job& job){ return ids.contains(job.id.toString(QUuid::WithoutBraces)); }), jobs_.end()); endResetModel(); }
-void JobQueueModel::clearCompleted() { beginResetModel(); jobs_.erase(std::remove_if(jobs_.begin(), jobs_.end(), [](const Job& job){ return job.state == Job::Completed; }), jobs_.end()); endResetModel(); }
+void JobQueueModel::removeIds(const QStringList& ids) {
+    for (int row = rowCount() - 1; row >= 0; --row) {
+        if (!ids.contains(jobs_[row].id.toString(QUuid::WithoutBraces))) continue;
+        beginRemoveRows({}, row, row);
+        jobs_.erase(jobs_.begin() + row);
+        endRemoveRows();
+    }
+}
+void JobQueueModel::clearCompleted() {
+    for (int row = rowCount() - 1; row >= 0; --row) {
+        if (jobs_[row].state != Job::Completed) continue;
+        beginRemoveRows({}, row, row);
+        jobs_.erase(jobs_.begin() + row);
+        endRemoveRows();
+    }
+}
 void JobQueueModel::setActiveId(const QString& id) { activeId_ = id; refresh(); }
 QVariantMap JobQueueModel::get(int row) const {
     QVariantMap result; const auto item = index(row);
@@ -91,7 +111,7 @@ void BatchController::addFiles(const QStringList& files) {
     QSet<QString> known; for (const auto& job : queue_.jobs()) known.insert(pathKey(job.input));
     int added=0, skipped=0;
     for (const auto& item : files) { const QString path = item.startsWith("file:") ? QUrl(item).toLocalFile() : item; QFileInfo info(path); if (!info.isFile() || known.contains(pathKey(path))) { ++skipped; continue; }
-        JobQueueModel::Job job; job.input=info.absoluteFilePath(); job.size=info.size(); job.decode=operation_ == Restore || (operation_ == Auto && isArchive(path)); queue_.jobs().push_back(std::move(job)); known.insert(pathKey(path)); ++added; }
+        JobQueueModel::Job job; job.input=info.absoluteFilePath(); job.size=info.size(); job.decode=operation_ == Restore || (operation_ == Auto && isArchive(path)); queue_.append(std::move(job)); known.insert(pathKey(path)); ++added; }
     regenerateOutputs(); status_ = added ? QString("%1 file(s) added%2.").arg(added).arg(skipped ? QString(" %1 skipped.").arg(skipped) : QString{}) : "No new readable files were added."; emit stateChanged();
 }
 void BatchController::addUrls(const QVariantList& urls) {
