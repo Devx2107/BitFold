@@ -3,7 +3,8 @@
 BitFold's Huffman engine, format, interface and icon are implemented in this
 repository. No external compression implementation is linked into the engine.
 
-The desktop application dynamically links Qt Core, GUI and Widgets from Qt 6.8.3
+The desktop application dynamically links Qt Core, GUI, Quick, Quick Controls,
+Quick Dialogs and QML from Qt 6.8.3
 in the verified build. Qt is copyright The Qt Company Ltd. and other contributors.
 Qt's open-source distribution offers licensing options; this build uses the
 LGPLv3 option for these modules. License texts are under `licenses/`.

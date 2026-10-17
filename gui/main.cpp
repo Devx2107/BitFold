@@ -1,17 +1,37 @@
-#include "MainWindow.h"
-#include <QApplication>
+#include "BatchController.h"
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <QQuickStyle>
+#include <QSettings>
 #include <QTimer>
 int main(int argc, char* argv[]) {
-    QApplication app(argc, argv);
-    QApplication::setApplicationName("BitFold");
-    QApplication::setApplicationVersion("1.0.0");
-    QApplication::setOrganizationName("BitFold");
-    MainWindow window;
+    QQuickStyle::setStyle("FluentWinUI3");
+    QQuickStyle::setFallbackStyle("Fusion");
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName("BitFold");
+    QGuiApplication::setApplicationVersion("1.0.0");
+    QGuiApplication::setOrganizationName("BitFold");
+    QSettings settings;
+    BatchController controller;
+    QQmlApplicationEngine engine;
+    engine.setInitialProperties({{"controller", QVariant::fromValue(&controller)}, {"savedTheme", controller.theme()}});
+    engine.loadFromModule("BitFold", "Main");
+    if (engine.rootObjects().isEmpty()) return 1;
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().front());
+    if (!window) return 1;
+    const auto geometry = settings.value("windowGeometry").toRect();
+    if (geometry.isValid()) window->setGeometry(geometry);
+    QObject::connect(&app, &QGuiApplication::aboutToQuit, [&] { settings.setValue("windowGeometry", window->geometry()); });
     if (app.arguments().contains("--smoke-test")) {
-        window.ensurePolished();
-        QTimer::singleShot(100, &app, &QCoreApplication::quit);
+        window->show();
+        const auto screenshot = qEnvironmentVariable("BITFOLD_SCREENSHOT");
+        QTimer::singleShot(500, &app, [window, screenshot, &app] {
+            if (!screenshot.isEmpty()) window->grabWindow().save(screenshot);
+            app.quit();
+        });
     } else {
-        window.show();
+        window->show();
     }
     return app.exec();
 }

@@ -10,7 +10,8 @@ import tempfile
 package = Path(sys.argv[1]).resolve()
 environment = {k: v for k, v in os.environ.items() if not k.upper().startswith(('QT', 'QML'))}
 environment['PATH'] = str(Path(os.environ['SystemRoot']) / 'System32')
-for name in ['HuffmanTool.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'platforms/qwindows.dll']:
+for name in ['HuffmanTool.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Quick.dll', 'Qt6Qml.dll',
+             'Qt6QuickControls2.dll', 'platforms/qwindows.dll', 'qml/QtQuick/Controls/FluentWinUI3/qmldir']:
     assert (package / name).is_file(), f'Missing package dependency: {name}'
 startup = subprocess.STARTUPINFO()
 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW

@@ -16,7 +16,7 @@ if (-not (Test-Path -LiteralPath $deploy)) { throw 'QtRoot must point to the mat
 if (-not (Test-Path -LiteralPath $QtSourceArchive)) { throw 'Provide the corresponding Qt source archive.' }
 New-Item -ItemType Directory -Path $Destination | Out-Null
 Copy-Item -LiteralPath $exe -Destination $Destination
-& $deploy --release --no-translations --no-opengl-sw --no-compiler-runtime (Join-Path $Destination 'HuffmanTool.exe')
+& $deploy --release --no-translations --no-opengl-sw --no-compiler-runtime --qmldir (Join-Path $projectRoot 'gui/qml') (Join-Path $Destination 'HuffmanTool.exe')
 if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed; this package is incomplete.' }
 Copy-Item -LiteralPath (Join-Path $BuildDir 'Release/bitfold_cli.exe') -Destination $Destination
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination $Destination

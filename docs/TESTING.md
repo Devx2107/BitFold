@@ -125,11 +125,10 @@ text/PNG/PDF restore, Unicode paths, cancellation, corrupt-input rejection,
 repeated operations, drag/drop, and closing during work. Record the OS/runtime
 versions and results before claiming clean-PC readiness.
 
-The deployment tool emitted warnings about absent translations and optional DXC
-shader compiler files. This application uses English Qt Widgets without an
-OpenGL/Quick surface; native startup passed. These warnings do not substitute for
-the clean-machine test above. The matching Qt source archive and license notices
-are included in the staged distribution.
+The earlier Widgets deployment emitted warnings about absent translations and
+optional DXC shader compiler files. The clean-machine test above remained required.
+That Widgets deployment has since been replaced by the Qt Quick interface described
+below.
 
 ## Queue UI follow-up - 17 October 2026
 
@@ -138,6 +137,9 @@ using Qt 6.8.3 **MinGW 13.1.0** and its matching compiler, installed only under
 ignored `build-qt/`. This is separate from the earlier MSVC verification above.
 The system's GCC 15 UCRT kit is incompatible with this Qt kit; use the matching
 compiler and runtime. The CLI now selects its Unicode entry point on MinGW.
+
+The following user-facing checks describe the prior Widgets frontend; they are
+historical and are not claims of current QML interaction coverage.
 
 Validated behaviors:
 
@@ -175,3 +177,34 @@ ctest --test-dir build-desktop --output-on-failure
 The local executable is `build-desktop/HuffmanTool.exe`. Its Qt/MinGW runtime
 libraries are staged beside it for local startup; this is not a clean-PC acceptance
 or a replacement for the distribution/license process described above.
+
+## Qt Quick migration verification - 17 October 2026
+
+The Widgets frontend and its window class were removed. The executable now loads
+the `BitFold/Main` QML module using Qt 6.8.3 Quick, Quick Controls, Quick Dialogs,
+and the FluentWinUI3 controls style with Fusion fallback. Batch scheduling and
+queue data live in `BatchController` and `JobQueueModel`; the Qt Quick interface
+uses stable job IDs and retains selection while the active job changes.
+
+Verified on Windows 11 using the matching Qt 6.8.3 MinGW 13.1 kit under the ignored
+`build-qt/` folder:
+
+- Release configure/build, QML compilation, native application startup, and CTest.
+- Empty-queue screenshot at the default window size. The queue, operation/output
+  toolbar, inspector, theme selector, and persistent batch footer rendered.
+- Controller checks for mixed compression/restoration, duplicate paths, collision
+  naming, existing and late-created output collisions, stable IDs, retries,
+  cancellation, and close-after-cancel cleanup.
+- Optional 500 MiB round-trip and responsiveness run: compression 11,295 ms,
+  round-trip verification 21,116 ms, 976 heartbeat ticks, maximum heartbeat gap
+  220 ms, and peak sampled working set 14,536,704 bytes. Scheduled cancellation
+  completed in 230 ms including the 150 ms timer delay.
+- `windeployqt --qmldir gui/qml` scanned the FluentWinUI3, Fusion, Quick Dialogs,
+  and other imported QML modules. A staged package launched with Qt/QML environment
+  variables and development PATH removed, and the CLI round-trip passed after the
+  matching MinGW runtime DLLs were placed beside the executable.
+
+The package startup check here validates the local MinGW staging path. The release
+packaging script targets the documented MSVC kit, and clean-machine MSVC deployment
+acceptance remains outstanding. Full interactive Quick Test coverage across themes,
+scaling levels, and a 1,000-row queue also remains outstanding.

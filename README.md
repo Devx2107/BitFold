@@ -1,6 +1,6 @@
 # BitFold
 
-A Windows desktop compression tool based on Huffman encoding in C++17 and Qt Widgets.
+A Windows desktop compression tool based on Huffman encoding in C++17 and Qt Quick/QML.
 The engine is independent of Qt. It compresses one file into a versioned `.huf` archive
 and restores the original bytes. Existing files are never replaced.
 
@@ -10,6 +10,8 @@ The staged Release application is `dist/BitFold/HuffmanTool.exe` after packaging
 Keep the entire distribution folder together; the executable needs its Qt DLLs and
 the `platforms` folder. Install Microsoft's supported x64 Visual C++ Redistributable
 if required. A clean-machine test is a separate acceptance check; see `docs/TESTING.md`.
+The interface uses Qt Quick Controls' FluentWinUI3 style, with System, Light and Dark
+theme choices.
 
 Add or drop one or more files into the queue, choose an operation and output
 folder, then click **Start batch**. **Auto-detect each file** compresses regular
@@ -37,7 +39,8 @@ accepted as inputs.
 ## Build with the requested kit
 
 Install Visual Studio 2022's Desktop development with C++ workload, a Windows SDK,
-CMake 3.22+, and Qt 6.8+ for **MSVC 2022 x64**. Do not mix a MinGW Qt kit with MSVC.
+CMake 3.22+, and Qt 6.8+ for **MSVC 2022 x64**, including Quick, Quick Controls,
+and Quick Dialogs. Do not mix a MinGW Qt kit with MSVC.
 Open `CMakeLists.txt` in Qt Creator or Visual Studio, or use a developer PowerShell:
 
 ```powershell
@@ -70,7 +73,8 @@ local Qt path is recorded in `docs/TESTING.md`; it is not hardcoded into the pro
 
 - `core/`: deterministic tree, arbitrary-length codes, CRC, format, bit I/O, engine.
 - `platform/`: Windows input locking and exclusive temporary-file publication.
-- `gui/`: Qt Widgets window, worker thread, progress, cancellation, results.
+- `gui/`: Qt Quick/QML interface, queue model, batch controller, worker thread,
+  progress, cancellation and results.
 - `cli/`: a small executable for scripts and independent verification.
 - `tests/`: core fault-injection tests, native filesystem tests, GUI workflows,
   independent Python format oracle, and file-corpus verification.

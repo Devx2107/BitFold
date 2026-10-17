@@ -45,9 +45,11 @@ to an operation. Cancellation flag and callback captures must outlive the call.
 
 ## GUI lifecycle
 
-One QObject worker runs in one QThread. Only queued deliveries update widgets.
-Controls that modify the operation are disabled until thread completion. Cancel
-sets a shared atomic directly, rather than queueing a slot behind the running job.
+The UI-independent BatchController owns the JobQueueModel and runs one QObject
+worker in one QThread. Queued worker deliveries update model roles and controller
+properties consumed by QML. Controls that modify the operation are disabled until
+thread completion. Cancel sets a shared atomic directly, rather than queueing a
+slot behind the running job.
 The worker checks it each chunk and every 4,096 processed symbols. OS I/O may block;
 there is no hard real-time cancellation guarantee.
 

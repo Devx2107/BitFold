@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(BitFold VERSION 1.0.0 LANGUAGES CXX)
-option(HUFFMAN_BUILD_GUI "Build the Qt Widgets desktop application" ON)
+option(HUFFMAN_BUILD_GUI "Build the Qt Quick desktop application" ON)
 option(HUFFMAN_SANITIZE "Enable AddressSanitizer" OFF)
 include(CTest)
 if(NOT WIN32)
@@ -38,24 +38,27 @@ if(BUILD_TESTING)
   set_tests_properties(huffman_tests PROPERTIES TIMEOUT 120)
 endif()
 if(HUFFMAN_BUILD_GUI)
-  find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets)
-  add_executable(HuffmanTool WIN32 gui/main.cpp gui/MainWindow.cpp
-    gui/MainWindow.h gui/MainWindow.ui gui/Worker.cpp gui/Worker.h
-    resources/resources.qrc resources/windows.rc)
-  set_target_properties(HuffmanTool PROPERTIES AUTOMOC ON AUTOUIC ON AUTORCC ON)
-  target_link_libraries(HuffmanTool PRIVATE huffman_core Qt6::Widgets)
+  find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2)
+  qt_standard_project_setup(REQUIRES 6.8)
+  qt_add_executable(HuffmanTool WIN32 gui/main.cpp gui/BatchController.cpp
+    gui/BatchController.h gui/Worker.cpp gui/Worker.h resources/resources.qrc resources/windows.rc)
+  qt_add_qml_module(HuffmanTool
+    URI BitFold
+    VERSION 1.0
+    QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml
+    RESOURCES resources/bitfold.png)
+  target_link_libraries(HuffmanTool PRIVATE huffman_core Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
   target_include_directories(HuffmanTool PRIVATE resources)
   bitfold_warnings(HuffmanTool)
   install(TARGETS HuffmanTool RUNTIME DESTINATION .)
   if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
-    add_executable(gui_tests tests/gui_tests.cpp gui/MainWindow.cpp gui/MainWindow.h
-      gui/MainWindow.ui gui/Worker.cpp gui/Worker.h resources/resources.qrc)
-    set_target_properties(gui_tests PROPERTIES AUTOMOC ON AUTOUIC ON AUTORCC ON)
+    qt_add_executable(gui_tests tests/gui_tests.cpp gui/BatchController.cpp gui/BatchController.h
+      gui/Worker.cpp gui/Worker.h resources/resources.qrc)
     target_include_directories(gui_tests PRIVATE gui)
-    target_link_libraries(gui_tests PRIVATE huffman_core Qt6::Widgets Qt6::Test Psapi)
+    target_link_libraries(gui_tests PRIVATE huffman_core Qt6::Quick Qt6::Test Psapi)
     bitfold_warnings(gui_tests)
-    add_test(NAME gui_tests COMMAND gui_tests -platform offscreen -o gui-test-results.txt,txt)
+    add_test(NAME gui_tests COMMAND gui_tests -o gui-test-results.txt,txt)
     set_tests_properties(gui_tests PROPERTIES TIMEOUT 180)
     # The kit's DLLs must be available to test binaries without editing the global PATH.
     get_target_property(qt_qmake Qt6::qmake IMPORTED_LOCATION)
