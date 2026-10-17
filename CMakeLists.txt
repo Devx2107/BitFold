@@ -26,6 +26,9 @@ endfunction()
 bitfold_warnings(huffman_core)
 add_executable(bitfold_cli cli/main.cpp)
 target_link_libraries(bitfold_cli PRIVATE huffman_core)
+if(MINGW)
+  target_link_options(bitfold_cli PRIVATE -municode)
+endif()
 bitfold_warnings(bitfold_cli)
 if(BUILD_TESTING)
   add_executable(huffman_tests tests/test_main.cpp)
@@ -57,6 +60,10 @@ if(HUFFMAN_BUILD_GUI)
     # The kit's DLLs must be available to test binaries without editing the global PATH.
     get_target_property(qt_qmake Qt6::qmake IMPORTED_LOCATION)
     get_filename_component(qt_bin "${qt_qmake}" DIRECTORY)
-    set_tests_properties(gui_tests PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin}")
+    # Keep offscreen tests working even when windeployqt has staged native plugins
+    # beside the executable in the same build directory.
+    get_filename_component(qt_plugins "${qt_bin}/../plugins" ABSOLUTE)
+    set_tests_properties(gui_tests PROPERTIES ENVIRONMENT_MODIFICATION
+      "PATH=path_list_prepend:${qt_bin};QT_PLUGIN_PATH=path_list_prepend:${qt_plugins}")
   endif()
 endif()

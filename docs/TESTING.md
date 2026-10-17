@@ -130,3 +130,48 @@ shader compiler files. This application uses English Qt Widgets without an
 OpenGL/Quick surface; native startup passed. These warnings do not substitute for
 the clean-machine test above. The matching Qt source archive and license notices
 are included in the staged distribution.
+
+## Queue UI follow-up - 17 October 2026
+
+The queue-based UI was built and checked on the current Windows 11 workspace
+using Qt 6.8.3 **MinGW 13.1.0** and its matching compiler, installed only under
+ignored `build-qt/`. This is separate from the earlier MSVC verification above.
+The system's GCC 15 UCRT kit is incompatible with this Qt kit; use the matching
+compiler and runtime. The CLI now selects its Unicode entry point on MinGW.
+
+Validated behaviors:
+
+- Single-file compression/restoration, Unicode paths, empty input and corrupt archives.
+- Mixed auto-detected batches, duplicate input filtering, and same-name files from
+  different directories sharing an output folder.
+- Existing output preservation, including outputs created after queueing.
+- Continuing after errors, retrying only unsuccessful files, and retaining custom
+  output names when more files are added.
+- Cancellation leaves unstarted files queued; resuming processes those files.
+- Removal/clear controls and per-file result selection.
+- Default and 800 x 740 layouts: no table/path overlap, with persistent batch actions.
+- Empty, queued and completed screenshots inspected from the actual Qt widgets.
+
+Release CTest passed both suites. The GUI suite passed all 12 entries with the
+optional 500 MiB scenario enabled (zero failures/skips). That run measured 11,176 ms
+for compression, 25,562 ms through restore/byte verification, a 618 ms maximum GUI
+heartbeat gap, 33,398,784 bytes peak sampled working set, and 232 ms cancellation
+including the scheduled 150 ms delay. An earlier run exceeded the existing one-second
+heartbeat threshold; its cause was not established. These timings are observations
+from this host, not performance guarantees.
+
+Local reproduction (PowerShell, from the repository root):
+
+```powershell
+$env:PATH = "$PWD/build-qt/6.8.3/mingw_64/bin;$PWD/build-qt/Tools/mingw1310_64/bin;$env:PATH"
+cmake -S . -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER="$PWD/build-qt/Tools/mingw1310_64/bin/g++.exe" `
+  -DCMAKE_PREFIX_PATH="$PWD/build-qt/6.8.3/mingw_64"
+cmake --build build-desktop -j 4
+$env:BITFOLD_LARGE_TEST = '1'
+ctest --test-dir build-desktop --output-on-failure
+```
+
+The local executable is `build-desktop/HuffmanTool.exe`. Its Qt/MinGW runtime
+libraries are staged beside it for local startup; this is not a clean-PC acceptance
+or a replacement for the distribution/license process described above.

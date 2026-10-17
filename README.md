@@ -11,10 +11,28 @@ Keep the entire distribution folder together; the executable needs its Qt DLLs a
 the `platforms` folder. Install Microsoft's supported x64 Visual C++ Redistributable
 if required. A clean-machine test is a separate acceptance check; see `docs/TESTING.md`.
 
-Choose or drop one file, select Compress or Decompress, choose a **new** output name,
-and click Start. Cancel stops cooperatively and removes the operation's temporary
-file. Closing during work waits for cancellation and cleanup. Header overhead means
-small files and already-compressed media can become larger.
+Add or drop one or more files into the queue, choose an operation and output
+folder, then click **Start batch**. **Auto-detect each file** compresses regular
+files and restores HUF1 / `.huf` archives, so both can share a batch. Each file
+produces a separate output; this is not a multi-file archive format.
+
+- Leave the output folder empty to save beside each source. Generated names
+  receive numeric suffixes when necessary, including collisions inside a batch.
+- Select a row to inspect source/output paths, customize a queued output name,
+  or read its result. Changing operation or destination resets pending output names.
+- Add files with **Ctrl+O**, remove selected rows, or clear completed files.
+- Failures do not stop later files. **Retry unsuccessful** queues failed and
+  cancelled items again; review their outputs and press Start batch to retry.
+- **Cancel batch** stops the active file cooperatively and keeps unstarted files
+  queued. Closing during work waits for cancellation and temporary-file cleanup.
+- **Open output folder** opens the selected successful file's folder, or the
+  most recently saved output folder. Queue history lasts for the current session.
+
+Files are processed sequentially, and existing outputs are never replaced.
+Progress represents the fraction of files processed, with progress within the
+active file; it is not an estimate of time remaining. Header overhead means
+small files and already-compressed media can become larger. Folders are not
+accepted as inputs.
 
 ## Build with the requested kit
 
@@ -73,7 +91,7 @@ tampering. Support is Windows x64; the Qt-free core can be reused elsewhere afte
 adding and testing a platform file service. Device paths and NTFS alternate data
 streams are rejected. Input must be a regular file with no incompatible open writer.
 
-Canonical Huffman, batch compression, ZIP comparison, stored/raw blocks, installers,
+Canonical Huffman, multi-file archives, ZIP comparison, stored/raw blocks, installers,
 and visual tree explorers remain future work. An incompatible format gets a new
 magic/version; it must not silently change HUF1.
 
