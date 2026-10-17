@@ -1,0 +1,8 @@
+/build*/
+/dist/
+/CMakeUserPresets.json
+*.user
+*.huf
+*.bitfold-*.tmp
+__pycache__/
+*.pyc

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>760</width><height>640</height></rect></property>
+  <property name="minimumSize"><size><width>620</width><height>550</height></size></property>
+  <property name="windowTitle"><string>BitFold — Huffman Compression</string></property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="spacing"><number>16</number></property>
+    <property name="leftMargin"><number>28</number></property><property name="topMargin"><number>24</number></property>
+    <property name="rightMargin"><number>28</number></property><property name="bottomMargin"><number>24</number></property>
+    <item><widget class="QLabel" name="title"><property name="text"><string>BitFold</string></property></widget></item>
+    <item><widget class="QLabel" name="subtitle"><property name="text"><string>Lossless Huffman compression. Your files, restored byte for byte.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+    <item><layout class="QFormLayout" name="formLayout">
+     <item row="0" column="0"><widget class="QLabel" name="modeLabel"><property name="text"><string>&amp;Operation</string></property><property name="buddy"><cstring>mode</cstring></property></widget></item>
+     <item row="0" column="1"><widget class="QComboBox" name="mode"><item><property name="text"><string>Compress</string></property></item><item><property name="text"><string>Decompress</string></property></item></widget></item>
+     <item row="1" column="0"><widget class="QLabel" name="inputLabel"><property name="text"><string>&amp;Input file</string></property><property name="buddy"><cstring>inputPath</cstring></property></widget></item>
+     <item row="1" column="1"><layout class="QHBoxLayout" name="inputLayout"><item><widget class="QLineEdit" name="inputPath"><property name="placeholderText"><string>Choose or drop one file</string></property><property name="accessibleName"><string>Input file path</string></property></widget></item><item><widget class="QPushButton" name="inputBrowse"><property name="text"><string>Browse...</string></property><property name="accessibleName"><string>Browse for input file</string></property></widget></item></layout></item>
+     <item row="2" column="0"><widget class="QLabel" name="outputLabel"><property name="text"><string>&amp;Output file</string></property><property name="buddy"><cstring>outputPath</cstring></property></widget></item>
+     <item row="2" column="1"><layout class="QHBoxLayout" name="outputLayout"><item><widget class="QLineEdit" name="outputPath"><property name="placeholderText"><string>A new filename — existing files stay safe</string></property><property name="accessibleName"><string>Output file path</string></property></widget></item><item><widget class="QPushButton" name="outputBrowse"><property name="text"><string>Choose...</string></property><property name="accessibleName"><string>Choose output filename</string></property></widget></item></layout></item>
+    </layout></item>
+    <item><layout class="QHBoxLayout" name="actions"><item><widget class="QPushButton" name="startButton"><property name="text"><string>&amp;Start</string></property></widget></item><item><widget class="QPushButton" name="cancelButton"><property name="text"><string>&amp;Cancel</string></property></widget></item></layout></item>
+    <item><widget class="QProgressBar" name="progressBar"><property name="value"><number>0</number></property><property name="accessibleName"><string>Operation progress</string></property></widget></item>
+    <item><widget class="QLabel" name="statusLabel"><property name="text"><string>Ready. Files are never overwritten.</string></property><property name="wordWrap"><bool>true</bool></property><property name="textFormat"><enum>Qt::PlainText</enum></property></widget></item>
+    <item><widget class="QTextEdit" name="results"><property name="readOnly"><bool>true</bool></property><property name="accessibleName"><string>Operation results</string></property><property name="placeholderText"><string>File sizes, compression ratio and time will appear here.</string></property></widget></item>
+   </layout>
+  </widget>
+ </widget>
+ <tabstops><tabstop>mode</tabstop><tabstop>inputPath</tabstop><tabstop>inputBrowse</tabstop><tabstop>outputPath</tabstop><tabstop>outputBrowse</tabstop><tabstop>startButton</tabstop><tabstop>cancelButton</tabstop><tabstop>results</tabstop></tabstops>
+ <resources/>
+ <connections/>
+</ui>

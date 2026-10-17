@@ -1,0 +1,39 @@
+PASS CRC standard check vector
+PASS known weighted length and prefix property
+PASS deterministic tie ordering
+PASS codes longer than 64 bits
+PASS checked arithmetic
+PASS 64-bit header counters above 4 GiB
+PASS MSB-first bit packing across byte boundary
+PASS empty round-trip
+PASS one byte round-trip
+PASS all symbols and embedded NUL
+PASS single symbol and chunk boundaries
+PASS seeded random corpus
+PASS independent golden ABBA archive
+PASS short reads are supported
+PASS truncated header and payload
+PASS wrong magic and unsupported version
+PASS header checksum
+PASS frequency sum validation
+PASS bit count validation
+PASS frequency overflow
+PASS content CRC catches reordered symbols
+PASS padding and trailing bytes
+PASS single symbol invalid bit
+PASS empty checksum validation
+PASS deterministic bit mutations
+PASS existing output remains intact
+PASS read failure
+PASS partial write disk-full cleanup
+PASS flush or close failure cleanup
+PASS publication failure cleanup
+PASS late destination race
+PASS cleanup failure reports owned path
+PASS same-histogram input modification
+PASS callback failure cleanup
+PASS cancellation at every active stage
+PASS pre-cancel and post-commit cancellation
+PASS progress is monotonic and only completes after commit
+PASS native Unicode paths, overwrite, missing file and destination race
+38 test groups passed.

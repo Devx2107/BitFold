@@ -1,0 +1,3 @@
+Qt 6.8.3 source: https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.zip
+SHA256: 992bf7766e214a341ef793eb3665fb784787d2fd666955f5f507f4c6f1f770dd
+License texts copied verbatim from this archive.

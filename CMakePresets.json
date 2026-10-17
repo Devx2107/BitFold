@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {"name": "vs2022", "displayName": "MSVC 2022 x64 + Qt", "generator": "Visual Studio 17 2022", "architecture": "x64", "binaryDir": "${sourceDir}/build", "cacheVariables": {"HUFFMAN_BUILD_GUI": "ON"}},
+    {"name": "core-vs2022", "inherits": "vs2022", "binaryDir": "${sourceDir}/build-core", "cacheVariables": {"HUFFMAN_BUILD_GUI": "OFF"}}
+  ],
+  "buildPresets": [
+    {"name": "release", "configurePreset": "vs2022", "configuration": "Release"},
+    {"name": "core-release", "configurePreset": "core-vs2022", "configuration": "Release"}
+  ],
+  "testPresets": [{"name": "core-release", "configurePreset": "core-vs2022", "configuration": "Release", "output": {"outputOnFailure": true}}]
+}
