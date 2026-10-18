@@ -21,12 +21,19 @@ clone must be built and packaged before the app is available there.
 4. Click **Start batch**. Select a file to inspect its output path and results.
 
 - Each input produces its own output; a batch is not a multi-file archive.
-- Existing files are never overwritten. Generated names get numeric suffixes.
+- Existing files are never overwritten. Numbered copies keep their extensions:
+  `report (1).pdf` when restoring, or `report (1).pdf.huf` when compressing.
 - Edit a pending/unsuccessful file's output path in the details panel.
 - **Cancel** stops the active file safely and leaves unstarted files queued.
 - **Retry unsuccessful** requeues failed/cancelled files; then start the batch again.
 - Drag the divider to resize file details. Its width is remembered.
 - System, Light, and Dark themes are available. Queue history lasts one session.
+
+Restore removes the final `.huf` from the archive's name. Older numbered archives
+such as `report.pdf.huf.1` are supported too. Keep the original extension before
+`.huf`: the archive stores file bytes, not its original filename. If an archive
+has been renamed without that suffix, choose the correct output filename in the
+details panel; the suggested name ends in `.decoded`.
 
 | Shortcut | Action |
 |---|---|

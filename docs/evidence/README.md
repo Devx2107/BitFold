@@ -6,8 +6,8 @@ core and large-file baselines. Full context and limitations are in
 
 | File | Meaning |
 |---|---|
-| `controller-tests.txt` | Latest regular controller run: 15 entries passed; optional large-file case skipped |
-| `qml-tests.txt` | Latest rendered-QML run: 6 entries passed, including animated cancellation |
+| `controller-tests.txt` | Latest regular controller run: 28 entries passed, including restoration naming; optional large-file case skipped |
+| `qml-tests.txt` | Latest rendered-QML run: 7 entries passed, including PDF restoration through the window and animated cancellation |
 | `package-smoke.txt` | Current canonical package: native startup and CLI round-trip |
 | `corpus.txt` | Eight corpus files: byte equality, independent decoding, SHA-256 |
 | `core-sandbox.txt` | 37 groups passed before hard-link creation was denied; full run incomplete |

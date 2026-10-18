@@ -8,6 +8,19 @@ PASS   : GuiTests::invalidModeAndRetryCounts()
 PASS   : GuiTests::progressRefreshesOnlyTheActiveRow()
 PASS   : GuiTests::cancellationStatusRemainsVisible()
 PASS   : GuiTests::mixedBatchAndUniqueNames()
+PASS   : GuiTests::restoreKeepsFileExtension(pdf-with-original)
+PASS   : GuiTests::restoreKeepsFileExtension(pdf-without-original)
+PASS   : GuiTests::restoreKeepsFileExtension(multiple-dots)
+PASS   : GuiTests::restoreKeepsFileExtension(uppercase)
+PASS   : GuiTests::restoreKeepsFileExtension(legacy-numbered-archive)
+PASS   : GuiTests::restoreKeepsFileExtension(legacy-uppercase-archive)
+PASS   : GuiTests::restoreKeepsFileExtension(no-extension)
+PASS   : GuiTests::restoreKeepsFileExtension(dotfile)
+PASS   : GuiTests::restoreKeepsFileExtension(empty-archive-stem)
+PASS   : GuiTests::restoreKeepsFileExtension(unknown-archive-name)
+PASS   : GuiTests::restoreKeepsFileExtension(unicode-and-special-characters)
+PASS   : GuiTests::numberedArchiveRestoresToRecognizableFilename()
+PASS   : GuiTests::restoredBatchReservesNamesAndPreservesExistingFiles()
 PASS   : GuiTests::outputCollisionAndRetry()
 PASS   : GuiTests::lateOutputCreationAndStableIds()
 PASS   : GuiTests::operationAndDestinationRegeneratePendingOutputs()
@@ -15,7 +28,7 @@ PASS   : GuiTests::cancellationLeavesQueuedFiles()
 PASS   : GuiTests::modelCarriesInspectorResults()
 PASS   : GuiTests::closeWaitsForCancellation()
 SKIP   : GuiTests::largeFileResponsiveness() Set BITFOLD_LARGE_TEST=1 for the 500 MiB acceptance run.
-C:\Users\DevX\Desktop\Coding\BitFold\tests\gui_tests.cpp(145) : failure location
+C:\Users\DevX\Desktop\Coding\BitFold\tests\gui_tests.cpp(224) : failure location
 PASS   : GuiTests::cleanupTestCase()
-Totals: 15 passed, 0 failed, 1 skipped, 0 blacklisted, 1198ms
+Totals: 28 passed, 0 failed, 1 skipped, 0 blacklisted, 1970ms
 ********* Finished testing of GuiTests *********

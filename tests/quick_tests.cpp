@@ -113,6 +113,48 @@ private slots:
         for(const auto& warning:warnings) qWarning().noquote()<<warning.toString();
         QVERIFY2(warnings.isEmpty(),"QML emitted runtime warnings or binding errors");
     }
+    void restorePdfThroughTheWindow() {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        const auto source = directory.filePath("Course notes.pdf");
+        const QByteArray contents("%PDF-1.7\nPDF restoration byte fixture\n");
+        { QFile file(source); QVERIFY(file.open(QIODevice::WriteOnly)); QCOMPARE(file.write(contents), qint64(contents.size())); }
+        BatchController controller; controller.addFiles({source}); controller.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        QCOMPARE(controller.successCount(), 1);
+        controller.clearCompleted();
+
+        QQmlApplicationEngine engine;
+        QList<QQmlError> warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError>& errors) { warnings.append(errors); });
+        engine.setInitialProperties({{"controller", QVariant::fromValue(&controller)}, {"savedTheme", "light"}});
+        engine.loadFromModule("BitFoldTest", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().front()); QVERIFY(window);
+        window->resize(1180, 780); window->show(); QTest::qWait(100);
+        auto* picker = window->findChild<QObject*>("filesDialog"); QVERIFY(picker);
+        QVERIFY(picker->setProperty("selectedFile", QUrl::fromLocalFile(source + ".huf")));
+        QVERIFY(QMetaObject::invokeMethod(picker, "accepted"));
+        QCOMPARE(controller.queueCount(), 1);
+        const auto job = controller.queue()->get(0);
+        const auto restored = directory.filePath("Course notes (1).pdf");
+        QCOMPARE(job["operation"].toString(), QString("Restore"));
+        QCOMPARE(job["outputPath"].toString(), restored);
+        QVERIFY(QMetaObject::invokeMethod(window, "selectJob", Q_ARG(QVariant, job["jobId"])));
+        auto* inspector = window->findChild<QQuickItem*>("inlineInspector"); QVERIFY(inspector);
+        auto* editor = inspector->findChild<QQuickItem*>("outputEditor"); QVERIFY(editor);
+        QTRY_COMPARE(editor->property("text").toString(), restored);
+        auto* start = window->findChild<QQuickItem*>("startButton"); QVERIFY(start);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+            start->mapToScene(QPointF(start->width()/2, start->height()/2)).toPoint());
+        QTRY_COMPARE_WITH_TIMEOUT(controller.successCount(), 1, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        for (const auto& path : {source, restored}) {
+            QFile file(path); QVERIFY(file.open(QIODevice::ReadOnly)); QCOMPARE(file.readAll(), contents);
+        }
+        QCOMPARE(controller.queue()->get(0)["state"].toString(), QString("Completed"));
+        for (const auto& warning : warnings) qWarning().noquote() << warning.toString();
+        QVERIFY2(warnings.isEmpty(), "QML emitted runtime warnings or binding errors");
+    }
     void filePickerAndExternalBatchDrop() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         const auto pdf=directory.filePath(QString::fromUtf8("lecture #1 50% λ.pdf"));

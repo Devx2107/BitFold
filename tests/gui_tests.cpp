@@ -93,7 +93,86 @@ private slots:
         QVERIFY(write(dir.filePath("out/same.txt.huf"),"existing"));
         BatchController controller; controller.setOutputFolder(dir.filePath("out")); controller.addFiles({first,second,archive,first}); QCOMPARE(controller.queue()->rowCount(),3);
         QCOMPARE(controller.queue()->get(2)["operation"].toString(),QString("Restore")); controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
-        QCOMPARE(controller.successCount(),3); QCOMPARE(read(dir.filePath("out/same.txt.huf")),QByteArray("existing")); QVERIFY(QFile::exists(dir.filePath("out/same.txt.huf.1"))); QVERIFY(QFile::exists(dir.filePath("out/same.txt.huf.2"))); QCOMPARE(read(dir.filePath("out/restore")),QByteArray("restore"));
+        QCOMPARE(controller.successCount(),3); QCOMPARE(read(dir.filePath("out/same.txt.huf")),QByteArray("existing")); QVERIFY(QFile::exists(dir.filePath("out/same (1).txt.huf"))); QVERIFY(QFile::exists(dir.filePath("out/same (2).txt.huf"))); QCOMPARE(read(dir.filePath("out/restore")),QByteArray("restore"));
+    }
+    void restoreKeepsFileExtension_data() {
+        QTest::addColumn<QString>("sourceName");
+        QTest::addColumn<QString>("archiveName");
+        QTest::addColumn<QString>("expectedName");
+        QTest::addColumn<bool>("keepOriginal");
+        QTest::newRow("pdf-with-original") << QStringLiteral("paper.pdf") << QStringLiteral("paper.pdf.huf") << QStringLiteral("paper (1).pdf") << true;
+        QTest::newRow("pdf-without-original") << QStringLiteral("paper.pdf") << QStringLiteral("paper.pdf.huf") << QStringLiteral("paper.pdf") << false;
+        QTest::newRow("multiple-dots") << QStringLiteral("paper.v2.pdf") << QStringLiteral("paper.v2.pdf.huf") << QStringLiteral("paper.v2 (1).pdf") << true;
+        QTest::newRow("uppercase") << QStringLiteral("paper.PDF") << QStringLiteral("paper.PDF.HUF") << QStringLiteral("paper (1).PDF") << true;
+        QTest::newRow("legacy-numbered-archive") << QStringLiteral("paper.pdf") << QStringLiteral("paper.pdf.huf.1") << QStringLiteral("paper (1).pdf") << true;
+        QTest::newRow("legacy-uppercase-archive") << QStringLiteral("paper.pdf") << QStringLiteral("paper.pdf.HUF.12") << QStringLiteral("paper (1).pdf") << true;
+        QTest::newRow("no-extension") << QStringLiteral("README") << QStringLiteral("README.huf") << QStringLiteral("README (1)") << true;
+        QTest::newRow("dotfile") << QStringLiteral(".env") << QStringLiteral(".env.huf") << QStringLiteral(".env (1)") << true;
+        QTest::newRow("empty-archive-stem") << QStringLiteral("source.bin") << QStringLiteral(".huf") << QStringLiteral("restored") << true;
+        QTest::newRow("unknown-archive-name") << QStringLiteral("source.pdf") << QStringLiteral("renamed.bin") << QStringLiteral("renamed.bin.decoded") << true;
+        const auto unicodeName = QString::fromUtf8("résumé & [final] 版本.pdf");
+        QTest::newRow("unicode-and-special-characters") << unicodeName << unicodeName + ".huf"
+            << QString::fromUtf8("résumé & [final] 版本 (1).pdf") << true;
+    }
+    void restoreKeepsFileExtension() {
+        QFETCH(QString, sourceName); QFETCH(QString, archiveName);
+        QFETCH(QString, expectedName); QFETCH(bool, keepOriginal);
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        const auto source = dir.filePath(sourceName), archive = dir.filePath(archiveName);
+        const QByteArray contents = QByteArray("%PDF-1.7\nRestoration byte fixture\n") + QByteArray::fromHex("00ff");
+        QVERIFY(write(source, contents));
+        std::atomic_bool cancelled{false};
+        QCOMPARE(bitfold::compress(std::filesystem::path(source.toStdWString()),
+            std::filesystem::path(archive.toStdWString()), {}, cancelled).status, bitfold::Status::Success);
+        if (!keepOriginal) QVERIFY(QFile::remove(source));
+        const auto archiveBytes = read(archive);
+        BatchController controller; controller.addFiles({archive});
+        QCOMPARE(controller.queue()->get(0)["operation"].toString(), QString("Restore"));
+        const auto output = controller.queue()->get(0)["outputPath"].toString();
+        QCOMPARE(output, dir.filePath(expectedName));
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        QCOMPARE(controller.successCount(), 1);
+        QCOMPARE(read(output), contents);
+        QCOMPARE(read(archive), archiveBytes);
+        if (keepOriginal) QCOMPARE(read(source), contents);
+    }
+    void numberedArchiveRestoresToRecognizableFilename() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        const auto source = dir.filePath("report.v2.pdf"), existing = source + ".huf";
+        QVERIFY(write(source, "PDF byte fixture")); QVERIFY(write(existing, "preserve existing archive"));
+        BatchController controller; controller.addFiles({source});
+        const auto archive = controller.queue()->get(0)["outputPath"].toString();
+        QCOMPARE(archive, dir.filePath("report.v2 (1).pdf.huf"));
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        QCOMPARE(controller.successCount(), 1);
+        controller.clearCompleted(); controller.addFiles({archive});
+        const auto restored = controller.queue()->get(0)["outputPath"].toString();
+        QCOMPARE(restored, dir.filePath("report.v2 (1).pdf"));
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        QCOMPARE(controller.successCount(), 1); QCOMPARE(read(restored), read(source));
+        QCOMPARE(read(existing), QByteArray("preserve existing archive"));
+    }
+    void restoredBatchReservesNamesAndPreservesExistingFiles() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        QDir root(dir.path()); QVERIFY(root.mkdir("a")); QVERIFY(root.mkdir("b")); QVERIFY(root.mkdir("out"));
+        const auto first = dir.filePath("a/same.pdf"), second = dir.filePath("b/same.pdf");
+        QVERIFY(write(first, "first PDF bytes")); QVERIFY(write(second, "second PDF bytes"));
+        std::atomic_bool cancelled{false};
+        for (const auto& source : {first, second})
+            QCOMPARE(bitfold::compress(std::filesystem::path(source.toStdWString()),
+                std::filesystem::path((source + ".huf").toStdWString()), {}, cancelled).status, bitfold::Status::Success);
+        const auto existing = dir.filePath("out/same.pdf"), numbered = dir.filePath("out/same (1).pdf");
+        QVERIFY(write(existing, "keep original")); QVERIFY(write(numbered, "keep prior restoration"));
+        BatchController controller; controller.setOutputFolder(dir.filePath("out"));
+        controller.addFiles({first + ".huf", second + ".huf"});
+        QCOMPARE(controller.queue()->get(0)["outputPath"].toString(), dir.filePath("out/same (2).pdf"));
+        QCOMPARE(controller.queue()->get(1)["outputPath"].toString(), dir.filePath("out/same (3).pdf"));
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        QCOMPARE(controller.successCount(), 2);
+        QCOMPARE(read(dir.filePath("out/same (2).pdf")), read(first));
+        QCOMPARE(read(dir.filePath("out/same (3).pdf")), read(second));
+        QCOMPARE(read(existing), QByteArray("keep original"));
+        QCOMPARE(read(numbered), QByteArray("keep prior restoration"));
     }
     void outputCollisionAndRetry() {
         QTemporaryDir dir; const auto source=dir.filePath("source.txt"), output=dir.filePath("custom.huf"); QVERIFY(write(source,"contents"));

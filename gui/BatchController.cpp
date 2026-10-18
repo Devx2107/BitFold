@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QUrl>
 #include <QStyleHints>
 #include <algorithm>
@@ -13,6 +14,25 @@
 namespace {
 std::filesystem::path pathOf(const QString& text) { return std::filesystem::path(text.toStdWString()); }
 QString bytes(quint64 count) { return QLocale().toString(count) + " bytes"; }
+
+QString restoredName(QString name) {
+    // Also recognize the old collision pattern (file.pdf.huf.1). HUF1 stores
+    // bytes, not filenames, so only remove our known archive suffix.
+    static const QRegularExpression archiveSuffix(
+        QStringLiteral("\\.huf(?:\\.[0-9]+)?$"), QRegularExpression::CaseInsensitiveOption);
+    const auto match = archiveSuffix.match(name);
+    if (match.hasMatch()) name.truncate(match.capturedStart());
+    else name += ".decoded";
+    return name.isEmpty() ? QStringLiteral("restored") : name;
+}
+
+QString numberedName(const QString& name, quint64 number) {
+    // Keep the file association: report (1).pdf, not report.pdf.1.
+    // A leading dot alone denotes a dotfile, not a filename extension.
+    const auto dot = name.lastIndexOf('.');
+    const auto split = dot > 0 ? dot : name.size();
+    return name.left(split) + " (" + QString::number(number) + ")" + name.mid(split);
+}
 }
 
 JobQueueModel::JobQueueModel(QObject* parent) : QAbstractListModel(parent) {}
@@ -166,10 +186,17 @@ void BatchController::regenerateOutputs() {
     QSet<QString> reserved;
     for (const auto& job : queue_.jobs()) { reserved.insert(pathKey(job.input)); if (job.state != JobQueueModel::Job::Pending || !job.output.isEmpty()) reserved.insert(pathKey(job.output)); }
     for (auto& job : queue_.jobs()) if (job.state == JobQueueModel::Job::Pending && job.output.isEmpty()) {
-        QString name = QFileInfo(job.input).fileName(); if (!job.decode) name += ".huf"; else if (name.endsWith(".huf", Qt::CaseInsensitive)) name.chop(4); else name += ".decoded";
-        const QString base=QDir(outputFolder_.isEmpty()? QFileInfo(job.input).absolutePath():outputFolder_).absoluteFilePath(name.isEmpty()?"restored":name); QString candidate=base; int suffix=1;
-        while (QFileInfo::exists(candidate) || reserved.contains(pathKey(candidate))) candidate=base+"."+QString::number(suffix++);
-        job.output=candidate; reserved.insert(pathKey(candidate)); }
+        const auto inputName = QFileInfo(job.input).fileName();
+        const auto name = job.decode ? restoredName(inputName) : inputName;
+        const QString archiveSuffix = job.decode ? QString{} : QStringLiteral(".huf");
+        const QDir folder(outputFolder_.isEmpty() ? QFileInfo(job.input).absolutePath() : outputFolder_);
+        QString candidate = folder.absoluteFilePath(name + archiveSuffix);
+        quint64 suffix = 1;
+        while (QFileInfo::exists(candidate) || reserved.contains(pathKey(candidate)))
+            candidate = folder.absoluteFilePath(numberedName(name, suffix++) + archiveSuffix);
+        job.output = candidate;
+        reserved.insert(pathKey(candidate));
+    }
     queue_.refresh();
 }
 void BatchController::remove(const QStringList& ids) { if (!busy_) { queue_.removeIds(ids); total_=done_=0; status_=queueCount() ? "Selected files removed." : "Add files to get started."; emit stateChanged(); } }

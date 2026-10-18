@@ -68,6 +68,15 @@ slot behind the running job.
 The worker checks it each chunk and every 4,096 processed symbols. OS I/O may block;
 there is no hard real-time cancellation guarantee.
 
+Generated output names reserve both queued sources and other outputs. Collisions
+insert ` (1)`, ` (2)`, etc. before the original file's final extension, keeping
+Windows file associations intact. For example, a repeated compression produces
+`report (1).pdf.huf`; restoring `report.pdf.huf` beside `report.pdf` produces
+`report (1).pdf`. Restore also recognizes the legacy `.huf.1` archive suffix.
+Archives without a recognized suffix get a `.decoded` suggestion because HUF1
+does not store filenames. Explicitly edited destinations are respected and an
+existing destination still fails safely, including if it appears after queueing.
+
 Progress events are throttled to one per 100 ms within a stage; stage transitions
 are delivered immediately. Compression uses scan 0–50%, encode 50–99%, then 100%
 after publication. Decompression uses 0–99%, then 100%. Empty files avoid division
