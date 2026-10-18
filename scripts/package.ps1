@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$QtRoot,
     [Parameter(Mandatory=$true)][string]$QtSourceArchive,
+    [Parameter(Mandatory=$true)][string]$QtDeclarativeSourceArchive,
     [string]$BuildDir = 'build',
     [string]$Destination = 'dist/BitFold'
 )
@@ -14,10 +15,18 @@ $deploy = Join-Path $QtRoot 'bin/windeployqt.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'Build the Release GUI first.' }
 if (-not (Test-Path -LiteralPath $deploy)) { throw 'QtRoot must point to the matching MSVC x64 Qt kit.' }
 if (-not (Test-Path -LiteralPath $QtSourceArchive)) { throw 'Provide the corresponding Qt source archive.' }
+if (-not (Test-Path -LiteralPath $QtDeclarativeSourceArchive)) { throw 'Provide the corresponding Qt Declarative source archive for the Quick/QML modules.' }
 New-Item -ItemType Directory -Path $Destination | Out-Null
 Copy-Item -LiteralPath $exe -Destination $Destination
-& $deploy --release --no-translations --no-opengl-sw --no-compiler-runtime --qmldir (Join-Path $projectRoot 'gui/qml') (Join-Path $Destination 'HuffmanTool.exe')
-if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed; this package is incomplete.' }
+$originalPath = $env:PATH
+try {
+    # qmlimportscanner is a child process; resolve its DLLs from this exact kit.
+    $env:PATH = "$(Join-Path $QtRoot 'bin');$originalPath"
+    & $deploy --release --no-translations --no-opengl-sw --no-compiler-runtime --qmldir (Join-Path $projectRoot 'gui/qml') (Join-Path $Destination 'HuffmanTool.exe')
+    if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed; this package is incomplete.' }
+} finally {
+    $env:PATH = $originalPath
+}
 Copy-Item -LiteralPath (Join-Path $BuildDir 'Release/bitfold_cli.exe') -Destination $Destination
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination $Destination
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md') -Destination $Destination
@@ -26,6 +35,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'licenses') -Destination $Destina
 $sourceDestination = Join-Path $Destination 'thirdparty-source'
 New-Item -ItemType Directory -Path $sourceDestination | Out-Null
 Copy-Item -LiteralPath $QtSourceArchive -Destination $sourceDestination
+Copy-Item -LiteralPath $QtDeclarativeSourceArchive -Destination $sourceDestination
 if (Test-Path -LiteralPath (Join-Path $QtRoot 'sbom')) {
     Copy-Item -LiteralPath (Join-Path $QtRoot 'sbom') -Destination (Join-Path $Destination 'qt-sbom') -Recurse
 }

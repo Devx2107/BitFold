@@ -5,6 +5,7 @@
 #include <QSettings>
 #include <QThread>
 #include <QUuid>
+#include <QUrl>
 #include <memory>
 #include <vector>
 
@@ -36,11 +37,13 @@ public:
     const std::vector<Job>& jobs() const { return jobs_; }
     void append(Job job);
     void refresh();
+    void refreshJob(const QString& id);
     void replace(std::vector<Job> jobs);
     void removeIds(const QStringList& ids);
     void clearCompleted();
     void setActiveId(const QString& id);
     Q_INVOKABLE QVariantMap get(int row) const;
+    Q_INVOKABLE QVariantMap getById(const QString& id) const;
 
 private:
     std::vector<Job> jobs_;
@@ -51,6 +54,7 @@ class BatchController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(JobQueueModel* queue READ queue CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool cancelling READ cancelling NOTIFY stateChanged)
     Q_PROPERTY(bool canStart READ canStart NOTIFY stateChanged)
     Q_PROPERTY(QString status READ status NOTIFY stateChanged)
     Q_PROPERTY(QString activeName READ activeName NOTIFY stateChanged)
@@ -69,21 +73,22 @@ public:
     ~BatchController() override;
     JobQueueModel* queue() { return &queue_; }
     bool busy() const { return busy_; }
+    bool cancelling() const { return busy_ && stopRequested_; }
     bool canStart() const;
     QString status() const { return status_; }
     QString activeName() const;
     int overallProgress() const;
     int pendingCount() const;
     int queueCount() const { return queue_.rowCount(); }
-    int successCount() const { return successCount_; }
-    int failedCount() const { return failedCount_; }
+    int successCount() const;
+    int failedCount() const;
     int cancelledCount() const;
     QString outputFolder() const { return outputFolder_; }
     int operation() const { return operation_; }
     void setOutputFolder(const QString& folder);
     void setOperation(int operation);
     Q_INVOKABLE void addFiles(const QStringList& files);
-    Q_INVOKABLE void addUrls(const QVariantList& urls);
+    Q_INVOKABLE void addUrls(const QList<QUrl>& urls);
     Q_INVOKABLE void requestClose();
     Q_INVOKABLE void remove(const QStringList& ids);
     Q_INVOKABLE void clearCompleted();

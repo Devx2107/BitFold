@@ -12,7 +12,9 @@ LGPLv3 option for these modules. License texts are under `licenses/`.
 Qt source corresponding to the unmodified 6.8.3 binaries is available from:
 https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.zip
 
-The staged package also includes this source archive under `thirdparty-source/`,
+https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtdeclarative-everywhere-src-6.8.3.zip
+
+The staged package includes both source archives under `thirdparty-source/`,
 with its own third-party notices and build configuration files, plus Qt's SBOM.
 
 Build instructions and source documentation are at https://doc.qt.io/qt-6.8/.

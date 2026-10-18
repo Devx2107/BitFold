@@ -1,210 +1,91 @@
-# Verification record — 17 October 2026
+# Verification
 
-## Tested environment
+This page describes the current Qt Quick interface and retained test evidence.
+Historical UI iterations and duplicate screenshots have been removed from the
+working tree. [evidence/README.md](evidence/README.md) explains the remaining files.
 
-- Windows 11 x64, Windows SDK 10.0.26100.0.
-- CPU: Intel Core i5-10400F @ 2.90 GHz; files were on the host's C: volume.
-- Visual Studio Build Tools 2026, MSVC 19.51.36260.0.
-- CMake 4.3.1-msvc1.
-- Qt 6.8.3, official `msvc2022_64` kit, dynamically linked.
-- Python 3.12 for independent format/corpus checks.
+## Environment
 
-The requested VS2022 preset is included, but the actual installed compiler is
-VS2026. A VS2022 compiler run and a clean-PC/VM deployment run are **not verified**.
+- Windows 11 x64.
+- Visual Studio Build Tools 2026, MSVC 19.51, and Windows SDK.
+- Qt 6.8.3, official dynamically linked `msvc2022_64` kit.
+- CMake 4.3.1 and Python 3.12 for the independent corpus checks.
 
-The downloaded Qt kit is local to this task at:
-`C:/Users/DevX/Documents/Codex/2026-10-17/plan-huffman-compression-tool-c-and/work/Qt/6.8.3/msvc2022_64`.
-An ignored `CMakeUserPresets.json` supplies `local`, `local-release`, and
-`local-debug` presets for this machine. No global PATH or existing toolchain
-configuration was changed.
+The requested VS2022 preset is provided, but VS2022 itself was not the compiler
+used in these runs. This machine's ignored `CMakeUserPresets.json` supplies the
+`local` configure and `local-release` / `local-debug` build presets.
 
 ## Results
 
-| Check | Result |
+| Check | Result and scope |
 |---|---|
-| Full Release build | Passed |
-| Full Debug build | Passed |
-| Core CTest suite, Debug and Release | 38 test groups passed |
-| Core AddressSanitizer, RelWithDebInfo | 38 test groups passed; no reported sanitizer errors |
-| GUI regular scenarios, Debug | Passed; optional 500 MiB case skipped in this configuration |
-| GUI Release, including 500 MiB case | 8 QtTest entries passed, including init/cleanup; zero failed/skipped |
-| Independent Python decoder | All 8 corpus files matched originals |
-| Independent ABBA golden archive | Exact bytes matched Python struct/zlib reference |
-| SHA-256 / byte equality | All 8 files matched; certutil independently checked the 7 nonempty files |
-| Package startup with development PATH removed | Passed with native Windows Qt platform plugin |
-| Packaged CLI round-trip | Passed |
-| Visual inspection of rendered window | Passed after supplying the headless test font |
-| Clean machine with no developer tools | Not performed |
+| Latest Release build | Passed |
+| Controller suite | 15 QtTest entries passed; optional 500 MiB scenario skipped in the latest UI run |
+| Actual compiled QML suite | 6 entries passed, zero failures/skips |
+| Corpus / independent decoder | 8 files passed byte equality, independent decoding, and SHA-256 |
+| Native packaged startup / CLI restore | Passed with Qt/QML environment variables and development PATH removed |
+| Rendered layout inspection | Light/dark, 1180 x 780, and 800 x 600 inspected; native empty-window rendering also inspected |
+| Latest core run in sandbox | 37 groups passed; final native-filesystem group could not finish because hard-link creation was denied |
+| Earlier unrestricted core baseline | 38 groups passed; retained as historical evidence, not a replacement for the blocked latest run |
+| Clean PC / VM without developer tools | Not performed |
 
-Core test groups cover deterministic ties, prefix codes, known weighted path
-length, >64-bit code sequences, >4 GiB synthetic counters, checked overflow,
-MSB-first bit packing, chunk boundaries, random data, partial reads, corrupt
-headers/content, truncation, padding, trailing bytes, every single-byte low-bit
-mutation of the golden archive, injected I/O failures, cancellation, callbacks,
-input changes, progress semantics, Unicode paths, hardlinks, source write-locking,
-and real no-overwrite publication races.
+The QML suite covers file-picker acceptance and batch drops, duplicate filtering,
+special-character filenames, output edits across selection changes, mouse/keyboard
+Start activation, text-field shortcuts, queue keyboard navigation/removal,
+splitter dragging and persisted width, animation frame changes/pause behavior,
+and Cancel through the actual button. Picker/drop events are driven through Qt;
+this is not automation of clicking Windows Explorer's native picker.
 
-The I/O fault tests inject partial-write/disk-full and flush/close errors through
-the file-service boundary. They do not physically fill a disk or induce a kernel
-close failure. Files larger than 4 GiB were not actually processed: the 64-bit
-boundary test checks synthetic header/tree arithmetic.
+The offscreen platform emits a known missing-font-directory warning; tests load
+the host's Segoe UI font. The latest suite emitted no QML engine binding warnings.
 
-## 500 MiB acceptance measurement
+## Responsiveness measurements
 
-Latest Release run, on the development host's local temporary directory:
+The final animated-QML test used a 64 MiB file with all byte values repeated.
+Cancellation finished in **307 ms**, including the scheduled 250 ms delay before
+clicking Cancel. A 20 ms timer observed 11 callbacks with a maximum **93 ms** gap,
+including screenshot rendering. No final output was published.
 
-- Input: **524,288,000 bytes**, all byte `A` (explicitly a highly compressible fixture).
-- Compression including GUI completion observation: **8,145 ms**.
-- Total through restore and byte verification: **13,168 ms**.
-- Maximum observed 20 ms GUI heartbeat gap: **32 ms**, with 636 timer callbacks.
-- Peak sampled process working set: **27,000,832 bytes** (about 25.8 MiB).
-- Separate cancellation run: **206 ms** from start, including a scheduled 150 ms
-  delay before pressing Cancel; no final output was published.
+A prior controller-only 500 MiB acceptance run passed compression, restore, byte
+verification, and cancellation. For its highly compressible all-`A` fixture:
+compression took 9,388 ms; total through restore/verification was 15,804 ms; the
+maximum 20 ms timer gap was 56 ms; sampled peak working set was 14,274,560 bytes.
+Cancellation took 215 ms, including a scheduled 150 ms delay.
 
-These numbers are fixture- and machine-specific, not throughput guarantees for
-random files, network disks, or all hardware. The GUI interaction tests run with
-Qt's offscreen platform; package startup additionally exercised native qwindows.
-Full interactive native-window performance has not been separately benchmarked.
-The full QtTest evidence is saved in `evidence/gui-release.txt`.
-
-## Corpus
-
-| Fixture | Original bytes | Archive bytes |
-|---|---:|---:|
-| Empty | 0 | 2,076 |
-| One byte | 1 | 2,077 |
-| ABBA golden | 4 | 2,077 |
-| Repetitive Unicode-named text | 30,000 | 15,826 |
-| Valid generated PNG | 74 | 2,120 |
-| Valid generated PDF | 593 | 2,427 |
-| All byte values repeated | 2,048 | 4,124 |
-| Seeded random bytes | 200,000 | 202,076 |
-
-On this host certutil rejects zero-byte files with ERROR_FILE_INVALID. The empty
-file was verified by byte equality, independent decoding, and Python SHA-256
-against the standard empty digest; it is not reported as a successful certutil run.
+These are local observations. The controller-only measurement does not benchmark
+native rendering. Native frame rate, energy use, other DPI settings, and a
+1,000-row interactive queue have not been benchmarked.
 
 ## Reproduce
 
-From a shell where CMake and the matching compiler are available:
-
-```powershell
-cmake --preset local
-cmake --build --preset local-release
-ctest --preset local-release
-cmake --build --preset local-debug
-ctest --preset local-debug
-python tests/corpus_test.py build/Release/bitfold_cli.exe
-python tests/package_smoke.py dist/BitFold
-```
-
-To include the larger GUI case:
+Build and test commands are in [BUILDING.md](BUILDING.md). To include the optional
+large-file controller scenario:
 
 ```powershell
 $env:BITFOLD_LARGE_TEST = '1'
-ctest --test-dir build -C Release -R gui_tests --output-on-failure
-Get-Content build/gui-test-results.txt
+ctest --test-dir build -C Release -R '^gui_tests$' --output-on-failure
 Remove-Item Env:BITFOLD_LARGE_TEST
 ```
 
-To reproduce ASan, configure a separate build directory with
-`-DHUFFMAN_BUILD_GUI=OFF -DHUFFMAN_SANITIZE=ON`, build RelWithDebInfo, and run CTest
-with that configuration. Include the compiler's `bin/Hostx64/x64` directory in the
-process PATH so the ASan runtime DLL can be loaded. This was tested with MSVC.
+Tests write logs into their CMake build directory. In a restricted sandbox,
+`TEMP` and `TMP` must point to a writable temporary directory. Hard-link coverage
+requires an environment that permits creating hard links; do not report the full
+core suite as passing when that check is blocked.
 
-The offscreen Qt plugin may warn that its font directory is absent. Tests load
-Segoe UI explicitly from Windows for screenshots; the deployed native Windows
-plugin uses Windows font discovery. No Microsoft font files are redistributed.
+## Deployment acceptance
 
-## Clean-PC acceptance still required
+The retained package is **`dist/BitFold`**. Local deployment still reports absent
+optional translations and DXC compiler DLLs; local native rendering and startup
+passed. Before claiming clean-PC readiness, test the complete folder on a clean
+Windows 11 x64 machine/VM, installing a supported x64 Visual C++ Redistributable
+at least as new as the build compiler if needed.
 
-Copy the entire `dist/BitFold` folder to a clean Windows 11 x64 machine or VM.
-Install the official supported x64 Visual C++ Redistributable if necessary, using
-a version at least as new as the build compiler. Then verify double-click launch,
-text/PNG/PDF restore, Unicode paths, cancellation, corrupt-input rejection,
-repeated operations, drag/drop, and closing during work. Record the OS/runtime
-versions and results before claiming clean-PC readiness.
+Verify double-click launch, text/PNG/PDF restoration, Unicode paths, cancellation,
+corrupt-input rejection, repeated batches, drag/drop, and closing during work.
+Record OS/runtime versions and results.
 
-The earlier Widgets deployment emitted warnings about absent translations and
-optional DXC shader compiler files. The clean-machine test above remained required.
-That Widgets deployment has since been replaced by the Qt Quick interface described
-below.
+## Screenshots
 
-## Queue UI follow-up - 17 October 2026
-
-The queue-based UI was built and checked on the current Windows 11 workspace
-using Qt 6.8.3 **MinGW 13.1.0** and its matching compiler, installed only under
-ignored `build-qt/`. This is separate from the earlier MSVC verification above.
-The system's GCC 15 UCRT kit is incompatible with this Qt kit; use the matching
-compiler and runtime. The CLI now selects its Unicode entry point on MinGW.
-
-The following user-facing checks describe the prior Widgets frontend; they are
-historical and are not claims of current QML interaction coverage.
-
-Validated behaviors:
-
-- Single-file compression/restoration, Unicode paths, empty input and corrupt archives.
-- Mixed auto-detected batches, duplicate input filtering, and same-name files from
-  different directories sharing an output folder.
-- Existing output preservation, including outputs created after queueing.
-- Continuing after errors, retrying only unsuccessful files, and retaining custom
-  output names when more files are added.
-- Cancellation leaves unstarted files queued; resuming processes those files.
-- Removal/clear controls and per-file result selection.
-- Default and 800 x 740 layouts: no table/path overlap, with persistent batch actions.
-- Empty, queued and completed screenshots inspected from the actual Qt widgets.
-
-Release CTest passed both suites. The GUI suite passed all 12 entries with the
-optional 500 MiB scenario enabled (zero failures/skips). That run measured 11,176 ms
-for compression, 25,562 ms through restore/byte verification, a 618 ms maximum GUI
-heartbeat gap, 33,398,784 bytes peak sampled working set, and 232 ms cancellation
-including the scheduled 150 ms delay. An earlier run exceeded the existing one-second
-heartbeat threshold; its cause was not established. These timings are observations
-from this host, not performance guarantees.
-
-Local reproduction (PowerShell, from the repository root):
-
-```powershell
-$env:PATH = "$PWD/build-qt/6.8.3/mingw_64/bin;$PWD/build-qt/Tools/mingw1310_64/bin;$env:PATH"
-cmake -S . -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release `
-  -DCMAKE_CXX_COMPILER="$PWD/build-qt/Tools/mingw1310_64/bin/g++.exe" `
-  -DCMAKE_PREFIX_PATH="$PWD/build-qt/6.8.3/mingw_64"
-cmake --build build-desktop -j 4
-$env:BITFOLD_LARGE_TEST = '1'
-ctest --test-dir build-desktop --output-on-failure
-```
-
-The local executable is `build-desktop/HuffmanTool.exe`. Its Qt/MinGW runtime
-libraries are staged beside it for local startup; this is not a clean-PC acceptance
-or a replacement for the distribution/license process described above.
-
-## Qt Quick migration verification - 17 October 2026
-
-The Widgets frontend and its window class were removed. The executable now loads
-the `BitFold/Main` QML module using Qt 6.8.3 Quick, Quick Controls, Quick Dialogs,
-and the FluentWinUI3 controls style with Fusion fallback. Batch scheduling and
-queue data live in `BatchController` and `JobQueueModel`; the Qt Quick interface
-uses stable job IDs and retains selection while the active job changes.
-
-Verified on Windows 11 using the matching Qt 6.8.3 MinGW 13.1 kit under the ignored
-`build-qt/` folder:
-
-- Release configure/build, QML compilation, native application startup, and CTest.
-- Empty-queue screenshot at the default window size. The queue, operation/output
-  toolbar, inspector, theme selector, and persistent batch footer rendered.
-- Controller checks for mixed compression/restoration, duplicate paths, collision
-  naming, existing and late-created output collisions, stable IDs, retries,
-  cancellation, and close-after-cancel cleanup.
-- Optional 500 MiB round-trip and responsiveness run: compression 11,295 ms,
-  round-trip verification 21,116 ms, 976 heartbeat ticks, maximum heartbeat gap
-  220 ms, and peak sampled working set 14,536,704 bytes. Scheduled cancellation
-  completed in 230 ms including the 150 ms timer delay.
-- `windeployqt --qmldir gui/qml` scanned the FluentWinUI3, Fusion, Quick Dialogs,
-  and other imported QML modules. A staged package launched with Qt/QML environment
-  variables and development PATH removed, and the CLI round-trip passed after the
-  matching MinGW runtime DLLs were placed beside the executable.
-
-The package startup check here validates the local MinGW staging path. The release
-packaging script targets the documented MSVC kit, and clean-machine MSVC deployment
-acceptance remains outstanding. Full interactive Quick Test coverage across themes,
-scaling levels, and a 1,000-row queue also remains outstanding.
+The native empty-window and processing screenshots are from the actual app. The
+completed-details screenshot uses seeded presentation values to inspect layout;
+its displayed sizes are not measured compression results. See the evidence index.

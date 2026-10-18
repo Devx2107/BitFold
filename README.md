@@ -1,47 +1,51 @@
 # BitFold
 
-A Windows desktop compression tool based on Huffman encoding in C++17 and Qt Quick/QML.
-The engine is independent of Qt. It compresses one file into a versioned `.huf` archive
-and restores the original bytes. Existing files are never replaced.
+A Windows desktop tool for compressing and restoring individual files with Huffman
+coding. The engine uses plain C++17; the interface uses Qt 6 Quick/QML.
 
-## Quick start
+## Run the app
 
-The staged Release application is `dist/BitFold/HuffmanTool.exe` after packaging.
-Keep the entire distribution folder together; the executable needs its Qt DLLs and
-the `platforms` folder. Install Microsoft's supported x64 Visual C++ Redistributable
-if required. A clean-machine test is a separate acceptance check; see `docs/TESTING.md`.
-The interface uses Qt Quick Controls' FluentWinUI3 style, with System, Light and Dark
-theme choices.
+Open **`dist/BitFold/HuffmanTool.exe`**. This is the single current distribution.
+Keep its entire folder together: the Qt DLLs, plugins, license notices, and source
+archives belong to the package. A supported x64 Visual C++ Redistributable may be
+required on another machine. See [verification limits](docs/TESTING.md).
 
-Add or drop one or more files into the queue, choose an operation and output
-folder, then click **Start batch**. **Auto-detect each file** compresses regular
-files and restores HUF1 / `.huf` archives, so both can share a batch. Each file
-produces a separate output; this is not a multi-file archive format.
+`dist/` and build output are generated locally and are not tracked by Git. A fresh
+clone must be built and packaged before the app is available there.
 
-- Leave the output folder empty to save beside each source. Generated names
-  receive numeric suffixes when necessary, including collisions inside a batch.
-- Select a row to inspect source/output paths, customize a queued output name,
-  or read its result. Changing operation or destination resets pending output names.
-- Add files with **Ctrl+O**, remove selected rows, or clear completed files.
-- Failures do not stop later files. **Retry unsuccessful** queues failed and
-  cancelled items again; review their outputs and press Start batch to retry.
-- **Cancel batch** stops the active file cooperatively and keeps unstarted files
-  queued. Closing during work waits for cancellation and temporary-file cleanup.
-- **Open output folder** opens the selected successful file's folder, or the
-  most recently saved output folder. Queue history lasts for the current session.
+## Use it
 
-Files are processed sequentially, and existing outputs are never replaced.
-Progress represents the fraction of files processed, with progress within the
-active file; it is not an estimate of time remaining. Header overhead means
-small files and already-compressed media can become larger. Folders are not
-accepted as inputs.
+1. Choose **Add files** or drag files onto the queue.
+2. Choose **Compress**, **Restore**, or **Auto-detect each file**.
+3. Leave the output folder empty to save beside each source, or choose a folder.
+4. Click **Start batch**. Select a file to inspect its output path and results.
 
-## Build with the requested kit
+- Each input produces its own output; a batch is not a multi-file archive.
+- Existing files are never overwritten. Generated names get numeric suffixes.
+- Edit a pending/unsuccessful file's output path in the details panel.
+- **Cancel** stops the active file safely and leaves unstarted files queued.
+- **Retry unsuccessful** requeues failed/cancelled files; then start the batch again.
+- Drag the divider to resize file details. Its width is remembered.
+- System, Light, and Dark themes are available. Queue history lasts one session.
 
-Install Visual Studio 2022's Desktop development with C++ workload, a Windows SDK,
-CMake 3.22+, and Qt 6.8+ for **MSVC 2022 x64**, including Quick, Quick Controls,
-and Quick Dialogs. Do not mix a MinGW Qt kit with MSVC.
-Open `CMakeLists.txt` in Qt Creator or Visual Studio, or use a developer PowerShell:
+| Shortcut | Action |
+|---|---|
+| Ctrl+O | Add files |
+| Ctrl+Enter | Start the batch |
+| Alt+C | Cancel active work |
+| Up / Down in the queue | Inspect the previous / next file |
+| Space in the queue | Toggle the current file's selection |
+| Ctrl+A / Delete | Select all / remove selected queue entries |
+
+Text fields keep their normal editing shortcuts. Tab to the divider and use Left /
+Right to adjust its width, or Home to reset it.
+
+## Build and test
+
+Requires Windows x64, C++17, CMake 3.22+, and Qt 6.8+ with Quick, Quick Controls, and
+Quick Dialogs. Use the matching **MSVC 2022 x64 Qt kit** with an MSVC compiler.
+
+From a Visual Studio 2022 Developer PowerShell:
 
 ```powershell
 cmake --preset vs2022 -DCMAKE_PREFIX_PATH="C:/Qt/6.8.3/msvc2022_64"
@@ -49,62 +53,37 @@ cmake --build --preset release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-No Qt installed? Build and test the engine and command-line tool:
+See [BUILDING.md](docs/BUILDING.md) for this machine's local preset, engine-only
+builds, CLI usage, and packaging. See [TESTING.md](docs/TESTING.md) for what has
+actually been verified and the remaining checks.
 
-```powershell
-cmake --preset core-vs2022
-cmake --build --preset core-release
-ctest --preset core-release
-build-core/Release/bitfold_cli.exe compress input.txt input.txt.huf
-build-core/Release/bitfold_cli.exe decompress input.txt.huf restored.txt
-```
+## Repository map
 
-The CLI accepts Unicode paths, supports Ctrl+C, and exits with 0 on success, 1 on
-failure, 2 for invalid arguments, or 130 for cancellation. It will not overwrite
-an existing output. Quote paths containing spaces.
+| Folder | Purpose |
+|---|---|
+| `core/` | Qt-free Huffman algorithm, bit I/O, format validation, and engine |
+| `platform/` | Windows file locking, temporary files, and safe publication |
+| `gui/` | Qt controller/worker and reusable QML interface components |
+| `cli/` | Command-line compression and restoration |
+| `tests/` | Core, controller, rendered-QML, corpus, and package checks |
+| `resources/` | Application icon and Windows resources |
+| `scripts/` | Release packaging script |
+| `docs/` | Build guide, architecture, format, verification, and demo notes |
+| `licenses/` | Third-party license texts; retain when distributing |
+| `dist/BitFold/` | Current generated runnable package |
 
-This checkout was also built using the locally available **Visual Studio Build
-Tools 2026 / MSVC 19.51** and Qt **6.8.3's MSVC 2022 binary kit**. That is the tested
-compiler combination, not a claim that VS2022 itself was installed. Reproduce it
-with `-G "Visual Studio 18 2026" -A x64` in place of the VS2022 preset. The exact
-local Qt path is recorded in `docs/TESTING.md`; it is not hardcoded into the project.
+Build directories (`build*/`) are disposable CMake output. Machine-specific
+`CMakeUserPresets.json` is local and ignored. Source and documentation remain the
+source of truth; older distributions are not kept in the repository.
 
-## Structure
+## Technical reference
 
-- `core/`: deterministic tree, arbitrary-length codes, CRC, format, bit I/O, engine.
-- `platform/`: Windows input locking and exclusive temporary-file publication.
-- `gui/`: Qt Quick/QML interface, queue model, batch controller, worker thread,
-  progress, cancellation and results.
-- `cli/`: a small executable for scripts and independent verification.
-- `tests/`: core fault-injection tests, native filesystem tests, GUI workflows,
-  independent Python format oracle, and file-corpus verification.
-- `resources/`: original application icon and Windows/Qt resources.
-- `scripts/`: repeatable packaging.
-- `docs/`: format, architecture, testing evidence, demo and viva notes.
+- [Architecture and failure handling](docs/ARCHITECTURE.md)
+- [HUF1 binary format](docs/FORMAT.md)
+- [Demo and viva notes](docs/DEMO_AND_VIVA.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Format and boundaries
-
-HUF1 uses a fixed 2,076-byte header: magic, original size, exact payload bit count,
-256 64-bit frequencies, content CRC-32, and header CRC-32. All integers are
-little-endian and payload bits are MSB-first. See `docs/FORMAT.md` before writing
-another encoder or decoder.
-
-V1 preserves file contents only: no filenames, timestamps, permissions, encryption,
-directories, or multiple files. CRC detects accidental corruption, not deliberate
-tampering. Support is Windows x64; the Qt-free core can be reused elsewhere after
-adding and testing a platform file service. Device paths and NTFS alternate data
-streams are rejected. Input must be a regular file with no incompatible open writer.
-
-Canonical Huffman, multi-file archives, ZIP comparison, stored/raw blocks, installers,
-and visual tree explorers remain future work. An incompatible format gets a new
-magic/version; it must not silently change HUF1.
-
-## Packaging
-
-```powershell
-./scripts/package.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64 -BuildDir build -QtSourceArchive C:/Downloads/qtbase-everywhere-src-6.8.3.zip
-```
-
-Packaging requires a fresh destination and never deletes an existing package.
-See the generated `THIRD_PARTY_NOTICES.md`, Qt license texts, and the testing
-checklist before distributing. No paid service is required.
+HUF1 has a fixed 2,076-byte header, so small or already-compressed files may grow.
+It preserves file bytes, not filenames, timestamps, permissions, folders, or
+multiple files. CRC detects accidental corruption; it is not encryption or
+authentication. Windows x64 is the supported platform.

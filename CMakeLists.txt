@@ -45,7 +45,8 @@ if(HUFFMAN_BUILD_GUI)
   qt_add_qml_module(HuffmanTool
     URI BitFold
     VERSION 1.0
-    QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml
+    QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml gui/qml/AmbientBackground.qml
+      gui/qml/MotionButton.qml gui/qml/FileBadge.qml gui/qml/StatusPill.qml gui/qml/ProgressTrack.qml
     RESOURCES resources/bitfold.png)
   target_link_libraries(HuffmanTool PRIVATE huffman_core Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
   target_include_directories(HuffmanTool PRIVATE resources)
@@ -68,5 +69,19 @@ if(HUFFMAN_BUILD_GUI)
     get_filename_component(qt_plugins "${qt_bin}/../plugins" ABSOLUTE)
     set_tests_properties(gui_tests PROPERTIES ENVIRONMENT_MODIFICATION
       "PATH=path_list_prepend:${qt_bin};QT_PLUGIN_PATH=path_list_prepend:${qt_plugins}")
+    qt_add_executable(quick_tests tests/quick_tests.cpp gui/BatchController.cpp gui/BatchController.h
+      gui/Worker.cpp gui/Worker.h)
+    qt_add_qml_module(quick_tests URI BitFoldTest VERSION 1.0
+      OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml-tests/BitFoldTest"
+      QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml gui/qml/AmbientBackground.qml
+        gui/qml/MotionButton.qml gui/qml/FileBadge.qml gui/qml/StatusPill.qml gui/qml/ProgressTrack.qml
+      RESOURCES resources/bitfold.png)
+    target_include_directories(quick_tests PRIVATE gui)
+    target_link_libraries(quick_tests PRIVATE huffman_core Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Test)
+    bitfold_warnings(quick_tests)
+    add_test(NAME quick_tests COMMAND quick_tests -platform offscreen -o quick-test-results.txt,txt)
+    set_tests_properties(quick_tests PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QT_QUICK_BACKEND=software"
+      ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${qt_bin};QT_PLUGIN_PATH=path_list_prepend:${qt_plugins}")
   endif()
 endif()

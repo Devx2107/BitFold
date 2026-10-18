@@ -1,0 +1,22 @@
+********* Start testing of GuiTests *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by MSVC 2022), windows 11
+PASS   : GuiTests::initTestCase()
+PASS   : GuiTests::progressNeverDoubleCountsCompletedFile()
+PASS   : GuiTests::countsFollowQueueAcrossBatchesAndClear()
+PASS   : GuiTests::failedOutputCanBeEditedAndRequeued()
+PASS   : GuiTests::invalidModeAndRetryCounts()
+PASS   : GuiTests::progressRefreshesOnlyTheActiveRow()
+PASS   : GuiTests::cancellationStatusRemainsVisible()
+PASS   : GuiTests::mixedBatchAndUniqueNames()
+PASS   : GuiTests::outputCollisionAndRetry()
+PASS   : GuiTests::lateOutputCreationAndStableIds()
+PASS   : GuiTests::operationAndDestinationRegeneratePendingOutputs()
+PASS   : GuiTests::cancellationLeavesQueuedFiles()
+PASS   : GuiTests::modelCarriesInspectorResults()
+PASS   : GuiTests::closeWaitsForCancellation()
+QINFO  : GuiTests::largeFileResponsiveness() 500 MiB compression ms: 9388 total ms: 15804 GUI heartbeat ticks: 765 maximum gap ms: 56 peak working set bytes: 14274560
+QINFO  : GuiTests::largeFileResponsiveness() Cancel including scheduled delay: 215 ms
+PASS   : GuiTests::largeFileResponsiveness()
+PASS   : GuiTests::cleanupTestCase()
+Totals: 16 passed, 0 failed, 0 skipped, 0 blacklisted, 19789ms
+********* Finished testing of GuiTests *********

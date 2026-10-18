@@ -21,6 +21,70 @@ class GuiTests final : public QObject {
     }
     static QByteArray read(const QString& path) { QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{}; }
 private slots:
+    void progressNeverDoubleCountsCompletedFile() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        const auto source=dir.filePath("progress.txt"); QVERIFY(write(source,"progress"));
+        BatchController controller; controller.addFiles({source});
+        int maximum=0, previous=0; bool backwards=false;
+        connect(&controller,&BatchController::stateChanged,this,[&] {
+            const int value=controller.overallProgress();
+            maximum=qMax(maximum,value); backwards=backwards || value<previous; previous=value;
+        });
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.successCount(),1); QCOMPARE(maximum,100); QVERIFY(!backwards);
+    }
+    void countsFollowQueueAcrossBatchesAndClear() {
+        QTemporaryDir dir; const auto first=dir.filePath("first.txt"), second=dir.filePath("second.txt");
+        QVERIFY(write(first,"one")); QVERIFY(write(second,"two"));
+        BatchController controller; controller.addFiles({first}); controller.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        controller.addFiles({second}); QCOMPARE(controller.overallProgress(),0);
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.successCount(),2);
+        controller.clearCompleted(); QCOMPARE(controller.successCount(),0); QCOMPARE(controller.queueCount(),0);
+        QCOMPARE(controller.overallProgress(),0);
+    }
+    void failedOutputCanBeEditedAndRequeued() {
+        QTemporaryDir dir; const auto source=dir.filePath("input"), collision=dir.filePath("exists"), fixed=dir.filePath("fixed.huf");
+        QVERIFY(write(source,"data")); QVERIFY(write(collision,"keep"));
+        BatchController controller; controller.addFiles({source});
+        const auto id=controller.queue()->get(0)["jobId"].toString();
+        controller.setOutput(id,collision); controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.failedCount(),1); QVERIFY(controller.queue()->getById(id)["canEdit"].toBool());
+        controller.setOutput(id,fixed);
+        QCOMPARE(controller.failedCount(),0); QCOMPARE(controller.pendingCount(),1); QVERIFY(controller.canStart());
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.successCount(),1); QCOMPARE(read(collision),QByteArray("keep"));
+    }
+    void invalidModeAndRetryCounts() {
+        QTemporaryDir dir; const auto source=dir.filePath("invalid.huf"); QVERIFY(write(source,"not an archive"));
+        BatchController controller; controller.setOperation(99); QCOMPARE(controller.operation(),int(BatchController::Auto));
+        controller.addFiles({source}); controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.failedCount(),1); controller.retryUnsuccessful();
+        QCOMPARE(controller.failedCount(),0); QCOMPARE(controller.pendingCount(),1);
+    }
+    void progressRefreshesOnlyTheActiveRow() {
+        QTemporaryDir dir; const auto a=dir.filePath("a"), b=dir.filePath("b");
+        QVERIFY(write(a,QByteArray(1000000,'A'))); QVERIFY(write(b,"b"));
+        BatchController controller; controller.addFiles({a,b});
+        bool broadUpdate=false;
+        connect(controller.queue(),&QAbstractItemModel::dataChanged,this,[&](const QModelIndex& top,const QModelIndex& bottom) {
+            broadUpdate=broadUpdate || top.row()!=bottom.row();
+        });
+        controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.successCount(),2); QVERIFY(!broadUpdate);
+    }
+    void cancellationStatusRemainsVisible() {
+        QTemporaryDir dir; const auto source=dir.filePath("cancel.bin"); QVERIFY(write(source,QByteArray(16000000,'A')));
+        BatchController controller; controller.addFiles({source});
+        bool wrongStatus=false;
+        connect(&controller,&BatchController::stateChanged,this,[&] {
+            if(controller.cancelling()) wrongStatus=wrongStatus || (!controller.status().startsWith("Cancelling") && !controller.status().startsWith("Batch cancelled"));
+        });
+        controller.start(); controller.cancel(); controller.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000); QVERIFY(!wrongStatus);
+        QCOMPARE(controller.cancelledCount(),1); controller.retryUnsuccessful(); QCOMPARE(controller.cancelledCount(),0);
+    }
     void mixedBatchAndUniqueNames() {
         QTemporaryDir dir; QVERIFY(dir.isValid()); QDir root(dir.path()); QVERIFY(root.mkdir("a")); QVERIFY(root.mkdir("b")); QVERIFY(root.mkdir("out"));
         const auto first=dir.filePath("a/same.txt"), second=dir.filePath("b/same.txt"), source=dir.filePath("source.txt"), archive=dir.filePath("restore.huf");

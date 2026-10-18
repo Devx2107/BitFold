@@ -1,0 +1,50 @@
+Test project C:/Users/DevX/Desktop/Coding/BitFold/build
+    Start 1: huffman_tests
+1/1 Test #1: huffman_tests ....................***Failed    0.14 sec
+PASS CRC standard check vector
+PASS known weighted length and prefix property
+PASS deterministic tie ordering
+PASS codes longer than 64 bits
+PASS checked arithmetic
+PASS 64-bit header counters above 4 GiB
+PASS MSB-first bit packing across byte boundary
+PASS empty round-trip
+PASS one byte round-trip
+PASS all symbols and embedded NUL
+PASS single symbol and chunk boundaries
+PASS seeded random corpus
+PASS independent golden ABBA archive
+PASS short reads are supported
+PASS truncated header and payload
+PASS wrong magic and unsupported version
+PASS header checksum
+PASS frequency sum validation
+PASS bit count validation
+PASS frequency overflow
+PASS content CRC catches reordered symbols
+PASS padding and trailing bytes
+PASS single symbol invalid bit
+PASS empty checksum validation
+PASS deterministic bit mutations
+PASS existing output remains intact
+PASS read failure
+PASS partial write disk-full cleanup
+PASS flush or close failure cleanup
+PASS publication failure cleanup
+PASS late destination race
+PASS cleanup failure reports owned path
+PASS same-histogram input modification
+PASS callback failure cleanup
+PASS cancellation at every active stage
+PASS pre-cancel and post-commit cancellation
+PASS progress is monotonic and only completes after commit
+FAIL after 37 groups: create_hard_link: Access is denied.: "C:\Users\DevX\Documents\Codex\2026-10-17\plan-huffman-compression-tool-c-and\work\temp\BitFold-test-1196156507800\sample-?-? text.bin", "C:\Users\DevX\Documents\Codex\2026-10-17\plan-huffman-compression-tool-c-and\work\temp\BitFold-test-1196156507800\hardlink.bin"
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.18 sec
+
+The following tests FAILED:
+	  1 - huffman_tests (Failed)
+Errors while running CTest

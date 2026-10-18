@@ -45,7 +45,22 @@ to an operation. Cancellation flag and callback captures must outlive the call.
 
 ## GUI lifecycle
 
-The UI-independent BatchController owns the JobQueueModel and runs one QObject
+The GUI has three layers:
+
+| Layer | Files | Responsibility |
+|---|---|---|
+| Application | `gui/main.cpp` | Qt startup, theme settings, window geometry, QML loading |
+| Operations | `BatchController.*`, `Worker.*` | Queue/model state, sequential jobs, threads, cancellation |
+| Interface | `gui/qml/` | Layout, controls, animation, and presentation |
+
+`Main.qml` owns the workspace and resizable divider. `QueueDelegate.qml` renders
+one job; `Inspector.qml` displays its paths and results. `MotionButton.qml`,
+`FileBadge.qml`, `StatusPill.qml`, and `ProgressTrack.qml` are reusable controls.
+`AmbientBackground.qml` moves cached gradient textures and pauses ambient drift
+while the application is inactive/minimized. No animation changes engine progress
+or the operation result.
+
+The QML-independent BatchController owns the JobQueueModel and runs one QObject
 worker in one QThread. Queued worker deliveries update model roles and controller
 properties consumed by QML. Controls that modify the operation are disabled until
 thread completion. Cancel sets a shared atomic directly, rather than queueing a
