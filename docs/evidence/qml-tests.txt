@@ -5,10 +5,15 @@ QWARN  : QuickTests::actualQmlEditingShortcutsAndLayouts() QFontDatabase: Cannot
 Note that Qt no longer ships fonts. Deploy some (from https://dejavu-fonts.github.io/ for example) or switch to fontconfig.
 PASS   : QuickTests::actualQmlEditingShortcutsAndLayouts()
 PASS   : QuickTests::restorePdfThroughTheWindow()
+PASS   : QuickTests::bothEnterKeysCommitFolderAndStartOnce()
+PASS   : QuickTests::mouseStartCommitsDraftWithoutLosingClick()
+PASS   : QuickTests::removalPreservesUnrelatedInspector()
+QINFO  : QuickTests::largeImportKeepsActualWindowResponsive() Rendered QML 400-file import ms: 547 heartbeat ticks: 24 maximum gap ms: 84
+PASS   : QuickTests::largeImportKeepsActualWindowResponsive()
 PASS   : QuickTests::filePickerAndExternalBatchDrop()
 PASS   : QuickTests::splitterDragAndAmbientMotion()
-QINFO  : QuickTests::animatedProcessingAndCancel() Animated QML cancellation elapsed ms: 263 heartbeat ticks: 12 maximum gap ms: 29
+QINFO  : QuickTests::animatedProcessingAndCancel() Animated QML cancellation elapsed ms: 264 heartbeat ticks: 12 maximum gap ms: 27
 PASS   : QuickTests::animatedProcessingAndCancel()
 PASS   : QuickTests::cleanupTestCase()
-Totals: 7 passed, 0 failed, 0 skipped, 0 blacklisted, 3385ms
+Totals: 11 passed, 0 failed, 0 skipped, 0 blacklisted, 7198ms
 ********* Finished testing of QuickTests *********

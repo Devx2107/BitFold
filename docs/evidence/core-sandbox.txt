@@ -1,6 +1,3 @@
-Test project C:/Users/DevX/Desktop/Coding/BitFold/build
-    Start 1: huffman_tests
-1/1 Test #1: huffman_tests ....................***Failed    0.14 sec
 PASS CRC standard check vector
 PASS known weighted length and prefix property
 PASS deterministic tie ordering
@@ -38,13 +35,5 @@ PASS callback failure cleanup
 PASS cancellation at every active stage
 PASS pre-cancel and post-commit cancellation
 PASS progress is monotonic and only completes after commit
-FAIL after 37 groups: create_hard_link: Access is denied.: "C:\Users\DevX\Documents\Codex\2026-10-17\plan-huffman-compression-tool-c-and\work\temp\BitFold-test-1196156507800\sample-?-? text.bin", "C:\Users\DevX\Documents\Codex\2026-10-17\plan-huffman-compression-tool-c-and\work\temp\BitFold-test-1196156507800\hardlink.bin"
-
-
-0% tests passed, 1 tests failed out of 1
-
-Total Test time (real) =   0.18 sec
-
-The following tests FAILED:
-	  1 - huffman_tests (Failed)
-Errors while running CTest
+PASS native output filename validation precedes file creation
+FAIL after 38 groups: create_hard_link: Access is denied.: "C:\Users\DevX\Documents\Codex\2026-10-17\plan-huffman-compression-tool-c-and\work\temp\BitFold-test-2512565887400\sample-?-? text.bin", "C:\Users\DevX\Documents\Codex\2026-10-17\plan-huffman-compression-tool-c-and\work\temp\BitFold-test-2512565887400\hardlink.bin"

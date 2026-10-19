@@ -1,6 +1,14 @@
 ********* Start testing of GuiTests *********
 Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by MSVC 2022), windows 11
 PASS   : GuiTests::initTestCase()
+QINFO  : GuiTests::bulkPreparationRemainsResponsive() 400-file preparation ms: 610 heartbeat ticks: 30 maximum gap ms: 29
+PASS   : GuiTests::bulkPreparationRemainsResponsive()
+PASS   : GuiTests::preparationCancellationIsTransactional()
+PASS   : GuiTests::retryAdoptsCurrentSettingsAndLastExplicitEdit()
+PASS   : GuiTests::cancelledRetryUsesNewFolder()
+PASS   : GuiTests::longNamesPreserveExtensionsAndUnicode()
+PASS   : GuiTests::impossibleExtensionCanBeCorrected()
+PASS   : GuiTests::invalidExplicitNamesRemainEditable()
 PASS   : GuiTests::progressNeverDoubleCountsCompletedFile()
 PASS   : GuiTests::countsFollowQueueAcrossBatchesAndClear()
 PASS   : GuiTests::failedOutputCanBeEditedAndRequeued()
@@ -28,7 +36,7 @@ PASS   : GuiTests::cancellationLeavesQueuedFiles()
 PASS   : GuiTests::modelCarriesInspectorResults()
 PASS   : GuiTests::closeWaitsForCancellation()
 SKIP   : GuiTests::largeFileResponsiveness() Set BITFOLD_LARGE_TEST=1 for the 500 MiB acceptance run.
-C:\Users\DevX\Desktop\Coding\BitFold\tests\gui_tests.cpp(224) : failure location
+C:\Users\DevX\Desktop\Coding\BitFold\tests\gui_tests.cpp(362) : failure location
 PASS   : GuiTests::cleanupTestCase()
-Totals: 28 passed, 0 failed, 1 skipped, 0 blacklisted, 1970ms
+Totals: 35 passed, 0 failed, 1 skipped, 0 blacklisted, 16203ms
 ********* Finished testing of GuiTests *********

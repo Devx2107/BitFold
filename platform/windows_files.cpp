@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "core/files.h"
+#include "windows_files.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -115,6 +116,13 @@ public:
             if (text.rfind(L"\\\\.\\", 0) == 0 || text.find(L':', 2) != std::wstring::npos)
                 throw Error(ErrorCode::InvalidPath, "Device paths and alternate data streams are not supported.");
         }
+        const auto name = destination.filename().native();
+        if (name.back() == L' ' || name.back() == L'.')
+            throw Error(ErrorCode::InvalidPath, "Output filenames cannot end with a space or a period. Edit the filename and retry.");
+        const auto limit = outputNameLimit(std::filesystem::absolute(destination).parent_path());
+        if (name.size() > limit)
+            throw Error(ErrorCode::InvalidPath, "Output filename is too long. Use at most " + std::to_string(limit) +
+                " UTF-16 characters, or choose a shorter filename.");
         std::error_code ec;
         const auto status = std::filesystem::symlink_status(destination, ec);
         if (ec && ec != std::errc::no_such_file_or_directory) throw Error(ErrorCode::InvalidPath, "Cannot inspect the output path: " + ec.message());
@@ -127,6 +135,15 @@ public:
         return std::make_unique<WindowsOutput>(destination);
     }
 };
+}
+std::size_t outputNameLimit(const std::filesystem::path& directory) {
+    std::wstring volume(32768, L'\0');
+    if (!GetVolumePathNameW(nativePath(directory).c_str(), volume.data(), static_cast<DWORD>(volume.size())))
+        fail(ErrorCode::InvalidPath, "Cannot inspect the output volume; choose an existing output directory");
+    DWORD limit = 0;
+    if (!GetVolumeInformationW(volume.c_str(), nullptr, 0, nullptr, &limit, nullptr, nullptr, 0) || !limit)
+        fail(ErrorCode::InvalidPath, "Cannot determine the output volume's filename limit");
+    return limit;
 }
 std::unique_ptr<FileService> nativeFileService() { return std::make_unique<WindowsFiles>(); }
 }

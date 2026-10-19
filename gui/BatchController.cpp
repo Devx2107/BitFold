@@ -1,4 +1,5 @@
 #include "BatchController.h"
+#include "Preparation.h"
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QClipboard>
@@ -6,7 +7,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
-#include <QRegularExpression>
+#include <QElapsedTimer>
 #include <QUrl>
 #include <QStyleHints>
 #include <algorithm>
@@ -15,24 +16,7 @@ namespace {
 std::filesystem::path pathOf(const QString& text) { return std::filesystem::path(text.toStdWString()); }
 QString bytes(quint64 count) { return QLocale().toString(count) + " bytes"; }
 
-QString restoredName(QString name) {
-    // Also recognize the old collision pattern (file.pdf.huf.1). HUF1 stores
-    // bytes, not filenames, so only remove our known archive suffix.
-    static const QRegularExpression archiveSuffix(
-        QStringLiteral("\\.huf(?:\\.[0-9]+)?$"), QRegularExpression::CaseInsensitiveOption);
-    const auto match = archiveSuffix.match(name);
-    if (match.hasMatch()) name.truncate(match.capturedStart());
-    else name += ".decoded";
-    return name.isEmpty() ? QStringLiteral("restored") : name;
-}
-
-QString numberedName(const QString& name, quint64 number) {
-    // Keep the file association: report (1).pdf, not report.pdf.1.
-    // A leading dot alone denotes a dotfile, not a filename extension.
-    const auto dot = name.lastIndexOf('.');
-    const auto split = dot > 0 ? dot : name.size();
-    return name.left(split) + " (" + QString::number(number) + ")" + name.mid(split);
-}
+QString folderPath(const QString& text) { const QUrl url(text); return url.isLocalFile() ? url.toLocalFile() : text.trimmed(); }
 }
 
 JobQueueModel::JobQueueModel(QObject* parent) : QAbstractListModel(parent) {}
@@ -76,6 +60,25 @@ void JobQueueModel::append(Job job) {
     jobs_.push_back(std::move(job));
     endInsertRows();
 }
+void JobQueueModel::applyPrepared(std::vector<Job> jobs) {
+    const auto previous = jobs_.size();
+    Q_ASSERT(jobs.size() >= previous);
+    bool changed = false;
+    for (std::size_t i = 0; i < previous; ++i) {
+        const auto& old = jobs_[i]; const auto& next = jobs[i];
+        Q_ASSERT(old.id == next.id);
+        changed = changed || old.output != next.output || old.detail != next.detail || old.decode != next.decode ||
+            old.state != next.state || old.progress != next.progress || old.originalBytes != next.originalBytes ||
+            old.archiveBytes != next.archiveBytes || old.elapsed != next.elapsed;
+        jobs_[i] = std::move(jobs[i]);
+    }
+    if (changed && previous) emit dataChanged(index(0), index(static_cast<int>(previous) - 1));
+    if (jobs.size() > previous) {
+        beginInsertRows({}, static_cast<int>(previous), static_cast<int>(jobs.size()) - 1);
+        jobs_.insert(jobs_.end(), std::make_move_iterator(jobs.begin() + previous), std::make_move_iterator(jobs.end()));
+        endInsertRows();
+    }
+}
 void JobQueueModel::replace(std::vector<Job> jobs) { beginResetModel(); jobs_ = std::move(jobs); endResetModel(); }
 void JobQueueModel::removeIds(const QStringList& ids) {
     for (int row = rowCount() - 1; row >= 0; --row) {
@@ -115,9 +118,6 @@ QVariantMap JobQueueModel::get(int row) const {
 
 BatchController::BatchController(QObject* parent) : QObject(parent), queue_(this) {}
 BatchController::~BatchController() { if (thread_) { cancel_->store(true); thread_->quit(); thread_->wait(); } }
-bool BatchController::isArchive(const QString& path) { QFile file(path); return (file.open(QIODevice::ReadOnly) && file.read(4) == "HUF1") || path.endsWith(".huf", Qt::CaseInsensitive); }
-QString BatchController::pathKey(const QString& path) { QFileInfo info(path); const auto canonical = info.canonicalFilePath(); return QDir::cleanPath(canonical.isEmpty() ? info.absoluteFilePath() : canonical).toCaseFolded(); }
-QString BatchController::sizeText(qint64 size) { return QLocale().formattedDataSize(size); }
 bool BatchController::canStart() const { return !busy_ && pendingCount() > 0; }
 int BatchController::pendingCount() const { int count=0; for (const auto& job : queue_.jobs()) if (job.state == JobQueueModel::Job::Pending) ++count; return count; }
 int BatchController::cancelledCount() const { int count=0; for (const auto& job : queue_.jobs()) if (job.state == JobQueueModel::Job::Cancelled) ++count; return count; }
@@ -131,6 +131,7 @@ int BatchController::failedCount() const {
 }
 QString BatchController::activeName() const { const auto* job = queue_.job(activeId_); return job ? QFileInfo(job->input).fileName() : QString{}; }
 int BatchController::overallProgress() const {
+    if (preparing_) return 0;
     if (!total_) return 0;
     const auto* active = queue_.job(activeId_);
     // complete() has already counted terminal jobs in done_. Never count them twice.
@@ -139,36 +140,19 @@ int BatchController::overallProgress() const {
 }
 void BatchController::setOutputFolder(const QString& folder) {
     if (busy_) return;
-    const QUrl url(folder);
-    const QString normalized = url.isLocalFile() ? url.toLocalFile() : folder.trimmed();
+    const auto normalized = folderPath(folder);
     if (normalized == outputFolder_) return;
-    outputFolder_ = normalized;
-    for (auto& job : queue_.jobs())
-        if (job.state == JobQueueModel::Job::Pending) job.output.clear();
-    regenerateOutputs();
-    status_ = "Output folder changed; pending output names were regenerated.";
-    emit stateChanged();
+    if (!pendingCount()) { outputFolder_ = normalized; ++settingsRevision_; emit stateChanged(); return; }
+    prepare(Prepare::Settings, {}, normalized, operation_);
 }
 void BatchController::setOperation(int value) {
     if (busy_ || value == operation_ || value < Compress || value > Auto) return;
-    operation_ = value;
-    for (auto& job : queue_.jobs()) {
-        if (job.state != JobQueueModel::Job::Pending) continue;
-        job.decode = operation_ == Restore || (operation_ == Auto && isArchive(job.input));
-        job.output.clear();
-    }
-    regenerateOutputs();
-    status_ = "Operation changed; pending output names were regenerated.";
-    emit stateChanged();
+    if (!pendingCount()) { operation_ = value; ++settingsRevision_; emit stateChanged(); return; }
+    prepare(Prepare::Settings, {}, outputFolder_, value);
 }
 void BatchController::addFiles(const QStringList& files) {
-    if (busy_) return;
-    QSet<QString> known; for (const auto& job : queue_.jobs()) known.insert(pathKey(job.input));
-    int added=0, skipped=0;
-    for (const auto& item : files) { const QString path = item.startsWith("file:") ? QUrl(item).toLocalFile() : item; QFileInfo info(path); if (!info.isFile() || known.contains(pathKey(path))) { ++skipped; continue; }
-        JobQueueModel::Job job; job.input=info.absoluteFilePath(); job.size=info.size(); job.decode=operation_ == Restore || (operation_ == Auto && isArchive(path)); queue_.append(std::move(job)); known.insert(pathKey(path)); ++added; }
-    if (added) total_ = done_ = 0;
-    regenerateOutputs(); status_ = added ? QString("%1 file(s) added%2.").arg(added).arg(skipped ? QString(" %1 skipped.").arg(skipped) : QString{}) : "No new readable files were added."; emit stateChanged();
+    if (busy_ || files.isEmpty()) return;
+    prepare(Prepare::Add, files, outputFolder_, operation_);
 }
 void BatchController::addUrls(const QList<QUrl>& urls) {
     QStringList paths;
@@ -181,34 +165,58 @@ void BatchController::requestClose() {
     closing_ = true;
     if (busy_) cancel(); else emit closeReady();
 }
-void BatchController::regenerateOutputs() {
+void BatchController::prepare(Prepare kind, const QStringList& files, const QString& folder, int operation, bool startAfter) {
     if (busy_) return;
-    QSet<QString> reserved;
-    for (const auto& job : queue_.jobs()) { reserved.insert(pathKey(job.input)); if (job.state != JobQueueModel::Job::Pending || !job.output.isEmpty()) reserved.insert(pathKey(job.output)); }
-    for (auto& job : queue_.jobs()) if (job.state == JobQueueModel::Job::Pending && job.output.isEmpty()) {
-        const auto inputName = QFileInfo(job.input).fileName();
-        const auto name = job.decode ? restoredName(inputName) : inputName;
-        const QString archiveSuffix = job.decode ? QString{} : QStringLiteral(".huf");
-        const QDir folder(outputFolder_.isEmpty() ? QFileInfo(job.input).absolutePath() : outputFolder_);
-        QString candidate = folder.absoluteFilePath(name + archiveSuffix);
-        quint64 suffix = 1;
-        while (QFileInfo::exists(candidate) || reserved.contains(pathKey(candidate)))
-            candidate = folder.absoluteFilePath(numberedName(name, suffix++) + archiveSuffix);
-        job.output = candidate;
-        reserved.insert(pathKey(candidate));
-    }
-    queue_.refresh();
+    PreparationRequest request;
+    request.jobs = queue_.jobs(); request.files = files; request.folder = folder; request.operation = operation;
+    request.revision = settingsRevision_ + (folder != outputFolder_ || operation != operation_ ? 1 : 0);
+    request.kind = static_cast<PreparationKind>(kind);
+    const auto revision = request.revision;
+    auto result = std::make_shared<PreparationResult>();
+    cancel_ = std::make_shared<std::atomic_bool>(false);
+    const auto token = cancel_;
+    preparing_ = true; preparationProgress_ = 0; preparationFolder_ = folder; preparationOperation_ = operation;
+    stopRequested_ = false; status_ = "Preparing files…";
+    auto* task = QThread::create([this, request = std::move(request), result, token]() mutable {
+        QElapsedTimer throttle; throttle.start();
+        *result = prepareQueue(std::move(request), *token, [this, &throttle](int percent) {
+            if (percent != 100 && throttle.elapsed() < 100) return;
+            throttle.restart();
+            QMetaObject::invokeMethod(this, [this, percent] {
+                if (!preparing_ || stopRequested_) return;
+                preparationProgress_ = percent; status_ = QString("Preparing files · %1%").arg(percent); emit stateChanged();
+            }, Qt::QueuedConnection);
+        });
+    });
+    thread_ = task;
+    task->setParent(this);
+    connect(task, &QThread::finished, this, [this, task, result, folder, operation, revision, kind, startAfter] {
+        task->wait(); thread_ = nullptr; task->deleteLater(); preparing_ = false;
+        if (stopRequested_ || result->cancelled || !result->error.isEmpty()) {
+            status_ = !result->error.isEmpty() && !stopRequested_ ? result->error : "Preparation cancelled. Queue unchanged.";
+            setBusy(false);
+            if (closing_) emit closeReady();
+            return;
+        }
+        outputFolder_ = folder; operation_ = operation; settingsRevision_ = revision;
+        queue_.applyPrepared(std::move(result->jobs)); total_ = done_ = 0;
+        if (startAfter && pendingCount()) {
+            total_ = pendingCount(); successCount_ = failedCount_ = 0;
+            emit stateChanged(); beginNext(); return;
+        }
+        if (kind == Prepare::Add)
+            status_ = result->added ? QString("%1 file(s) added%2.").arg(result->added).arg(result->skipped ? QString(" %1 skipped.").arg(result->skipped) : QString{}) : "No new readable files were added.";
+        else if (kind == Prepare::Retry) status_ = "Unsuccessful files are queued with the current settings.";
+        else status_ = "Pending output names were regenerated.";
+        setBusy(false);
+    });
+    setBusy(true); task->start();
 }
 void BatchController::remove(const QStringList& ids) { if (!busy_) { queue_.removeIds(ids); total_=done_=0; status_=queueCount() ? "Selected files removed." : "Add files to get started."; emit stateChanged(); } }
 void BatchController::clearCompleted() { if (!busy_) { queue_.clearCompleted(); total_=done_=0; status_=queueCount() ? "Completed files cleared." : "Add files to get started."; emit stateChanged(); } }
 void BatchController::retryUnsuccessful() {
     if (busy_) return;
-    for (auto& job : queue_.jobs()) {
-        if (job.state != JobQueueModel::Job::Failed && job.state != JobQueueModel::Job::Cancelled) continue;
-        job.state=JobQueueModel::Job::Pending; job.progress=0; job.detail.clear();
-        job.originalBytes=job.archiveBytes=0; job.elapsed=0;
-    }
-    total_=done_=0; queue_.refresh(); status_="Unsuccessful files are queued again."; emit stateChanged();
+    prepare(Prepare::Retry, {}, outputFolder_, operation_);
 }
 void BatchController::setOutput(const QString& id, const QString& output) {
     auto* job = queue_.job(id);
@@ -217,6 +225,8 @@ void BatchController::setOutput(const QString& id, const QString& output) {
     const auto normalized = url.isLocalFile() ? url.toLocalFile() : output;
     if (job->output == normalized) return;
     job->output = normalized;
+    job->customOutput = true; job->settingsRevision = settingsRevision_;
+    job->decode = operation_ == Restore || (operation_ == Auto && job->archiveDetected);
     job->state = JobQueueModel::Job::Pending;
     job->progress = 0; job->detail.clear();
     job->originalBytes = job->archiveBytes = 0; job->elapsed = 0;
@@ -226,13 +236,22 @@ void BatchController::setOutput(const QString& id, const QString& output) {
     emit stateChanged();
 }
 void BatchController::setBusy(bool value) { if (busy_ == value) return; busy_=value; emit busyChanged(); emit stateChanged(); }
-void BatchController::start() { if (busy_) return; if (!canStart()) { status_="Add files or retry unsuccessful items to start a batch."; emit stateChanged(); return; } if (!outputFolder_.isEmpty() && !QFileInfo(outputFolder_).isDir()) { status_="Choose an existing output folder, or leave it empty."; emit stateChanged(); return; } total_=pendingCount(); done_=successCount_=failedCount_=0; stopRequested_=false; setBusy(true); beginNext(); }
+void BatchController::start() { startWithOutputFolder(outputFolder_); }
+void BatchController::startWithOutputFolder(const QString& folder) {
+    if (busy_) return;
+    if (!canStart()) { status_ = "Add files or retry unsuccessful items to start a batch."; emit stateChanged(); return; }
+    prepare(Prepare::Start, {}, folderPath(folder), operation_, true);
+}
 void BatchController::beginNext() {
     if (stopRequested_) { finish(); return; } activeId_.clear();
     for (const auto& job : queue_.jobs()) if (job.state == JobQueueModel::Job::Pending) { activeId_=job.id.toString(QUuid::WithoutBraces); break; }
     if (activeId_.isEmpty()) { finish(); return; }
     auto* job=queue_.job(activeId_); job->state=JobQueueModel::Job::Running; job->progress=0; job->detail.clear(); queue_.setActiveId(activeId_); status_="Starting "+QFileInfo(job->input).fileName()+"..."; emit stateChanged();
-    QString error; if (job->output.isEmpty()) error="Choose a new output filename."; else if (QFileInfo::exists(job->output)) error="Output exists. Choose a new filename."; else for (const auto& other: queue_.jobs()) if (pathKey(job->output)==pathKey(other.input)) { error="Output conflicts with a queued source."; break; }
+    if (stopRequested_) {
+        bitfold::OperationResult result; result.status = bitfold::Status::Cancelled; result.message = "Operation cancelled.";
+        complete(result); QMetaObject::invokeMethod(this, &BatchController::beginNext, Qt::QueuedConnection); return;
+    }
+    QString error; if (job->output.isEmpty()) error="Choose a new output filename."; else for (const auto& other: queue_.jobs()) if (job->outputKey==other.inputKey) { error="Output conflicts with a queued source."; break; }
     if (!error.isEmpty()) { bitfold::OperationResult result; result.message=error.toStdString(); complete(result); QMetaObject::invokeMethod(this,&BatchController::beginNext,Qt::QueuedConnection); return; }
     cancel_=std::make_shared<std::atomic_bool>(false); thread_=new QThread(this); auto* worker=new Worker(job->decode,pathOf(job->input),pathOf(job->output),cancel_); worker->moveToThread(thread_);
     connect(thread_,&QThread::started,worker,&Worker::run); connect(worker,&Worker::progress,this,[this](const bitfold::Progress& progress){ auto* active=queue_.job(activeId_); if (!active || active->state != JobQueueModel::Job::Running) return; active->progress=std::clamp(progress.percent,0,100); if (!stopRequested_) status_=QString::fromLatin1(bitfold::stageName(progress.stage))+" · "+QFileInfo(active->input).fileName(); queue_.refreshJob(activeId_); emit stateChanged(); });
@@ -263,7 +282,7 @@ void BatchController::complete(const bitfold::OperationResult& result) {
     emit stateChanged();
 }
 void BatchController::finish() { queue_.setActiveId({}); const int cancelled=done_-successCount_-failedCount_; status_=stopRequested_?QString("Batch cancelled. %1 complete, %2 failed, %3 cancelled.").arg(successCount_).arg(failedCount_).arg(cancelled):QString("Batch complete. %1 complete, %2 failed.").arg(successCount_).arg(failedCount_); activeId_.clear(); setBusy(false); if (closing_) emit closeReady(); }
-void BatchController::cancel() { if (busy_) { stopRequested_=true; if (cancel_) cancel_->store(true); status_="Cancelling current file…"; emit stateChanged(); } }
+void BatchController::cancel() { if (busy_) { stopRequested_=true; if (cancel_) cancel_->store(true); status_=preparing_ ? "Cancelling preparation…" : "Cancelling current file…"; emit stateChanged(); } }
 void BatchController::openOutputFolder(const QString& id) { const auto* job=queue_.job(id); const auto target=job && job->state==JobQueueModel::Job::Completed?job->output:lastOutput_; if (!target.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(target).absolutePath())); }
 void BatchController::copyOutputPath(const QString& id) { if (const auto* job = queue_.job(id)) QGuiApplication::clipboard()->setText(job->output); }
 void BatchController::setTheme(const QString& value) {

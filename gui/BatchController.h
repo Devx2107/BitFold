@@ -21,6 +21,9 @@ public:
         QString input, output, detail;
         qint64 size = 0;
         bool decode = false;
+        bool archiveDetected = false, customOutput = false;
+        quint64 settingsRevision = 0;
+        QString inputKey, outputKey;
         enum State { Pending, Running, Completed, Failed, Cancelled } state = Pending;
         int progress = 0;
         quint64 originalBytes = 0, archiveBytes = 0;
@@ -36,6 +39,7 @@ public:
     std::vector<Job>& jobs() { return jobs_; }
     const std::vector<Job>& jobs() const { return jobs_; }
     void append(Job job);
+    void applyPrepared(std::vector<Job> jobs);
     void refresh();
     void refreshJob(const QString& id);
     void replace(std::vector<Job> jobs);
@@ -54,6 +58,8 @@ class BatchController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(JobQueueModel* queue READ queue CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool preparing READ preparing NOTIFY stateChanged)
+    Q_PROPERTY(int preparationProgress READ preparationProgress NOTIFY stateChanged)
     Q_PROPERTY(bool cancelling READ cancelling NOTIFY stateChanged)
     Q_PROPERTY(bool canStart READ canStart NOTIFY stateChanged)
     Q_PROPERTY(QString status READ status NOTIFY stateChanged)
@@ -73,6 +79,8 @@ public:
     ~BatchController() override;
     JobQueueModel* queue() { return &queue_; }
     bool busy() const { return busy_; }
+    bool preparing() const { return preparing_; }
+    int preparationProgress() const { return preparationProgress_; }
     bool cancelling() const { return busy_ && stopRequested_; }
     bool canStart() const;
     QString status() const { return status_; }
@@ -83,8 +91,8 @@ public:
     int successCount() const;
     int failedCount() const;
     int cancelledCount() const;
-    QString outputFolder() const { return outputFolder_; }
-    int operation() const { return operation_; }
+    QString outputFolder() const { return preparing_ ? preparationFolder_ : outputFolder_; }
+    int operation() const { return preparing_ ? preparationOperation_ : operation_; }
     void setOutputFolder(const QString& folder);
     void setOperation(int operation);
     Q_INVOKABLE void addFiles(const QStringList& files);
@@ -95,6 +103,7 @@ public:
     Q_INVOKABLE void retryUnsuccessful();
     Q_INVOKABLE void setOutput(const QString& id, const QString& output);
     Q_INVOKABLE void start();
+    Q_INVOKABLE void startWithOutputFolder(const QString& folder);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void openOutputFolder(const QString& id);
     Q_INVOKABLE void copyOutputPath(const QString& id);
@@ -111,12 +120,14 @@ private:
     QString activeId_, lastOutput_, outputFolder_, status_ = "Add files to get started.";
     int operation_ = Auto, total_ = 0, done_ = 0, successCount_ = 0, failedCount_ = 0;
     bool busy_ = false, stopRequested_ = false, closing_ = false;
-    void regenerateOutputs();
+    bool preparing_ = false;
+    int preparationProgress_ = 0, preparationOperation_ = Auto;
+    QString preparationFolder_;
+    quint64 settingsRevision_ = 0;
+    enum class Prepare { Add, Settings, Retry, Start };
+    void prepare(Prepare kind, const QStringList& files, const QString& folder, int operation, bool startAfter = false);
     void beginNext();
     void finish();
     void setBusy(bool busy);
     void complete(const bitfold::OperationResult& result);
-    static bool isArchive(const QString& path);
-    static QString pathKey(const QString& path);
-    static QString sizeText(qint64 size);
 };

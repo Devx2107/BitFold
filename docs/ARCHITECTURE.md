@@ -50,7 +50,7 @@ The GUI has three layers:
 | Layer | Files | Responsibility |
 |---|---|---|
 | Application | `gui/main.cpp` | Qt startup, theme settings, window geometry, QML loading |
-| Operations | `BatchController.*`, `Worker.*` | Queue/model state, sequential jobs, threads, cancellation |
+| Operations | `BatchController.*`, `Preparation.*`, `Worker.*` | Queue/model state, background preparation, sequential operations, cancellation |
 | Interface | `gui/qml/` | Layout, controls, animation, and presentation |
 
 `Main.qml` owns the workspace and resizable divider. `QueueDelegate.qml` renders
@@ -60,11 +60,18 @@ one job; `Inspector.qml` displays its paths and results. `MotionButton.qml`,
 while the application is inactive/minimized. No animation changes engine progress
 or the operation result.
 
-The QML-independent BatchController owns the JobQueueModel and runs one QObject
-worker in one QThread. Queued worker deliveries update model roles and controller
-properties consumed by QML. Controls that modify the operation are disabled until
-thread completion. Cancel sets a shared atomic directly, rather than queueing a
-slot behind the running job.
+The QML-independent BatchController owns the JobQueueModel. `busy` covers both
+preparation and file processing; `preparing` and `preparationProgress` expose the
+preparation phase. Preparation inspects files, detects archives, and allocates
+names from a value snapshot in a cancellable QThread. It never accesses the live
+model. Queued progress deliveries are throttled, and completed snapshots commit
+on the UI thread with grouped insertions. Cancellation discards uncommitted queue
+and setting changes; closing and destruction wait for the thread to stop.
+
+File processing runs one QObject worker in one QThread at a time. Queued worker
+deliveries update model roles and controller properties consumed by QML. Controls
+that modify jobs are disabled during both phases. Cancel sets a shared atomic
+directly, rather than queueing a slot behind the running job.
 The worker checks it each chunk and every 4,096 processed symbols. OS I/O may block;
 there is no hard real-time cancellation guarantee.
 
@@ -76,6 +83,22 @@ Windows file associations intact. For example, a repeated compression produces
 Archives without a recognized suffix get a `.decoded` suggestion because HUF1
 does not store filenames. Explicitly edited destinations are respected and an
 existing destination still fails safely, including if it appears after queueing.
+
+Preparation caches canonical output-directory identities and the next suffix for
+each generated name, and checks in-memory reservations before probing disk.
+Automatic stems are shortened to the destination volume's UTF-16 filename limit;
+extensions, archive suffixes, counters, and surrogate pairs are preserved. An
+extension that cannot fit is reported for manual correction. The Windows file
+service rejects explicit overlength names and names ending in a space or period
+before creating output. HUF1 still contains no filename metadata.
+
+Each job records its settings revision and whether its destination was edited.
+Retry refreshes failed/cancelled jobs under current settings. Explicit destinations
+survive unchanged settings; changing settings regenerates them, while a later
+explicit edit wins. `startWithOutputFolder(QString)` commits the typed folder
+draft through preparation before starting processing; cancellation prevents a
+deferred start. Both Enter keys use this same entry point. Removing checked rows
+retains the inspector when its job remains in the queue.
 
 Progress events are throttled to one per 100 ms within a stage; stage transitions
 are delivered immediately. Compression uses scan 0–50%, encode 50–99%, then 100%

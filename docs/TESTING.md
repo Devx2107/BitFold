@@ -20,31 +20,38 @@ used in these runs. This machine's ignored `CMakeUserPresets.json` supplies the
 | Check | Result and scope |
 |---|---|
 | Latest Release build | Passed |
-| Controller suite | 28 QtTest entries passed; optional 500 MiB scenario skipped in the latest UI run |
-| Actual compiled QML suite | 7 entries passed, zero failures/skips |
+| Controller suite | 35 QtTest entries passed; 500 MiB scenario passed separately |
+| Actual compiled QML suite | 11 entries passed, zero failures/skips |
 | Corpus / independent decoder | 8 files passed byte equality, independent decoding, and SHA-256 |
 | Native packaged startup / CLI restore | Passed with Qt/QML environment variables and development PATH removed |
-| Rendered layout inspection | Light/dark, 1180 x 780, and 800 x 600 inspected; native empty-window rendering also inspected |
-| Latest core run in sandbox | 37 groups passed; final native-filesystem group could not finish because hard-link creation was denied |
-| Earlier unrestricted core baseline | 38 groups passed; retained as historical evidence, not a replacement for the blocked latest run |
+| Layout coverage | Latest QML bounds checks at 1180 x 780 and 800 x 600; retained earlier light/dark and native visual inspections |
+| Latest core run in sandbox | 38 groups passed; final native-filesystem group could not finish because hard-link creation was denied |
+| Current unrestricted core run | All 39 groups passed, including hard links, source locking, and publication races |
 | Clean PC / VM without developer tools | Not performed |
 
-The restoration-naming fix reran the controller/QML suites and package smoke
-check. Core, corpus, and 500 MiB results retain the earlier evidence; the engine
-and HUF1 format did not change.
+The six-bug fix was verified on 2026-10-19. The final CTest run with native
+filesystem permissions passed all three suites. Its regular controller run skips
+the opt-in 500 MiB case; that case was subsequently run on its own and passed.
+The HUF1 format and compression algorithm did not change. Platform validation now
+rejects unusable/overlength output names before creating a temporary file.
 
 New controller regressions cover restoring beside an existing PDF, missing
 originals, repeated compression/restoration, duplicate names in a batch, multiple
 dots, uppercase extensions, Unicode names, extensionless files, dotfiles, and
 legacy `.huf.1` archives. The QML regression loads an archive through the picker
 handler, verifies its `.pdf` output name in the inspector, clicks Start, and
-compares restored bytes while checking the original remains intact.
+compares restored bytes while checking the original remains intact. Added checks
+cover transactional preparation cancellation/close, automatic name shortening,
+surrogate boundaries, invalid explicit paths remaining editable, retrying under
+changed settings, cancelled retries, and later manual edits taking precedence.
 
 The QML suite covers file-picker acceptance and batch drops, duplicate filtering,
 special-character filenames, output edits across selection changes, mouse/keyboard
 Start activation, text-field shortcuts, queue keyboard navigation/removal,
 splitter dragging and persisted width, animation frame changes/pause behavior,
-and Cancel through the actual button. Picker/drop events are driven through Qt;
+and Cancel through the actual button. Both Enter keys, typed-folder draft commits
+with mouse/keyboard Start, preservation of unrelated inspected rows after removal,
+and a rendered 400-file import are covered. Picker/drop events are driven through Qt;
 this is not automation of clicking Windows Explorer's native picker.
 
 The offscreen platform emits a known missing-font-directory warning; tests load
@@ -52,16 +59,26 @@ the host's Segoe UI font. The latest suite emitted no QML engine binding warning
 
 ## Responsiveness measurements
 
-The final animated-QML test used a 64 MiB file with all byte values repeated.
-Cancellation finished in **263 ms**, including the scheduled 250 ms delay before
-clicking Cancel. A 20 ms timer observed 12 callbacks with a maximum **29 ms** gap,
-including screenshot rendering. No final output was published.
+The audit's 400-file duplicate-name import took **28,629 ms**, with preparation
+blocking the UI thread. The first restricted run after the fix took **1,177 ms**
+with a maximum **30 ms** heartbeat gap. In the final unrestricted run, the
+controller fixture took **610 ms** with a **29 ms** gap; the actual offscreen QML
+window imported 400 files in **547 ms**, observing 24 timer callbacks and a maximum
+**84 ms** gap. Both use a 20 ms heartbeat. The controller test also publishes all
+400 unique archives, preserves an existing archive, and checks repeated-import
+deduplication and grouped row insertion. Timings are local observations, including
+test polling; they are not guarantees for other disks or network paths.
 
-A prior controller-only 500 MiB acceptance run passed compression, restore, byte
+The final animated-QML cancellation test used a 64 MiB all-byte-values fixture.
+Cancellation finished in **264 ms**, including the scheduled 250 ms delay before
+clicking Cancel. A 20 ms timer observed 12 callbacks with a maximum **27 ms** gap.
+No final output was published.
+
+The current controller-only 500 MiB acceptance run passed compression, restore, byte
 verification, and cancellation. For its highly compressible all-`A` fixture:
-compression took 9,388 ms; total through restore/verification was 15,804 ms; the
-maximum 20 ms timer gap was 56 ms; sampled peak working set was 14,274,560 bytes.
-Cancellation took 215 ms, including a scheduled 150 ms delay.
+compression took 9,686 ms; total through restore/verification was 14,740 ms; the
+maximum 20 ms timer gap was 30 ms; sampled peak working set was 14,192,640 bytes.
+Cancellation took 217 ms, including a scheduled 150 ms delay.
 
 These are local observations. The controller-only measurement does not benchmark
 native rendering. Native frame rate, energy use, other DPI settings, and a
@@ -80,8 +97,9 @@ Remove-Item Env:BITFOLD_LARGE_TEST
 
 Tests write logs into their CMake build directory. In a restricted sandbox,
 `TEMP` and `TMP` must point to a writable temporary directory. Hard-link coverage
-requires an environment that permits creating hard links; do not report the full
-core suite as passing when that check is blocked.
+requires an environment that permits creating hard links. The current complete
+39-group result was obtained outside the restrictive sandbox; the separate
+sandbox result remains labelled incomplete.
 
 ## Deployment acceptance
 

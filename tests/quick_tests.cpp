@@ -32,7 +32,7 @@ private slots:
         QTemporaryDir directory; QVERIFY(directory.isValid());
         const auto a=directory.filePath("first.txt"), b=directory.filePath("second.txt");
         for (const auto& path : {a,b}) { QFile f(path); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("payload"); }
-        BatchController controller; controller.addFiles({a,b});
+        BatchController controller; controller.addFiles({a,b}); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         QQmlApplicationEngine engine;
         QList<QQmlError> warnings;
         connect(&engine,&QQmlEngine::warnings,this,[&](const QList<QQmlError>& errors){ warnings.append(errors); });
@@ -87,7 +87,7 @@ private slots:
         QVERIFY(QFile::exists(outputB));
         const auto empty=directory.filePath("empty.txt");
         { QFile file(empty); QVERIFY(file.open(QIODevice::WriteOnly)); }
-        controller.addFiles({empty});
+        controller.addFiles({empty}); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         const auto emptyId=controller.queue()->get(2)["jobId"].toString();
         QVERIFY(QMetaObject::invokeMethod(window,"selectJob",Q_ARG(QVariant,emptyId)));
         start->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
@@ -118,7 +118,7 @@ private slots:
         const auto source = directory.filePath("Course notes.pdf");
         const QByteArray contents("%PDF-1.7\nPDF restoration byte fixture\n");
         { QFile file(source); QVERIFY(file.open(QIODevice::WriteOnly)); QCOMPARE(file.write(contents), qint64(contents.size())); }
-        BatchController controller; controller.addFiles({source}); controller.start();
+        BatchController controller; controller.addFiles({source}); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000); controller.start();
         QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
         QCOMPARE(controller.successCount(), 1);
         controller.clearCompleted();
@@ -133,7 +133,7 @@ private slots:
         window->resize(1180, 780); window->show(); QTest::qWait(100);
         auto* picker = window->findChild<QObject*>("filesDialog"); QVERIFY(picker);
         QVERIFY(picker->setProperty("selectedFile", QUrl::fromLocalFile(source + ".huf")));
-        QVERIFY(QMetaObject::invokeMethod(picker, "accepted"));
+        QVERIFY(QMetaObject::invokeMethod(picker, "accepted")); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         QCOMPARE(controller.queueCount(), 1);
         const auto job = controller.queue()->get(0);
         const auto restored = directory.filePath("Course notes (1).pdf");
@@ -155,6 +155,92 @@ private slots:
         for (const auto& warning : warnings) qWarning().noquote() << warning.toString();
         QVERIFY2(warnings.isEmpty(), "QML emitted runtime warnings or binding errors");
     }
+    void bothEnterKeysCommitFolderAndStartOnce() {
+        for (const auto key : {Qt::Key_Return,Qt::Key_Enter}) {
+            QTemporaryDir directory; const auto source=directory.filePath("notes.txt"),folder=directory.filePath("out");
+            QVERIFY(QDir().mkdir(folder)); {QFile file(source); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("notes");}
+            BatchController controller; controller.addFiles({source}); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+            QQmlApplicationEngine engine;
+            engine.setInitialProperties({{"controller",QVariant::fromValue(&controller)},{"savedTheme","light"}});
+            engine.loadFromModule("BitFoldTest","Main"); QVERIFY(!engine.rootObjects().isEmpty());
+            auto* window=qobject_cast<QQuickWindow*>(engine.rootObjects().front()); QVERIFY(window);
+            window->resize(1180,780); window->show(); window->requestActivate(); QTest::qWait(100);
+            auto* field=window->findChild<QQuickItem*>("outputFolderField"); QVERIFY(field);
+            field->forceActiveFocus(); field->setProperty("text",folder); QVERIFY(QMetaObject::invokeMethod(field,"textEdited"));
+            QTest::keyClick(window,key,Qt::ControlModifier);
+            QTRY_COMPARE_WITH_TIMEOUT(controller.successCount(),1,10000);
+            QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+            QCOMPARE(controller.outputFolder(),folder);
+            QCOMPARE(controller.queue()->get(0)["outputPath"].toString(),directory.filePath("out/notes.txt.huf"));
+            QVERIFY(QFile::exists(directory.filePath("out/notes.txt.huf")));
+            QVERIFY(!QFile::exists(source+".huf")); QCOMPARE(controller.queueCount(),1);
+            QTest::keyClick(window,key,Qt::ControlModifier); QTest::qWait(100);
+            QCOMPARE(controller.successCount(),1); QCOMPARE(controller.failedCount(),0);
+        }
+    }
+    void mouseStartCommitsDraftWithoutLosingClick() {
+        QTemporaryDir directory; const auto source=directory.filePath("notes.txt"),folder=directory.filePath("out");
+        QVERIFY(QDir().mkdir(folder)); {QFile f(source); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("notes");}
+        BatchController controller; controller.addFiles({source}); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QQmlApplicationEngine engine; engine.setInitialProperties({{"controller",QVariant::fromValue(&controller)},{"savedTheme","light"}});
+        engine.loadFromModule("BitFoldTest","Main"); QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window=qobject_cast<QQuickWindow*>(engine.rootObjects().front()); QVERIFY(window);
+        window->resize(1180,780);window->show();QTest::qWait(100);
+        auto* field=window->findChild<QQuickItem*>("outputFolderField"); QVERIFY(field);
+        field->forceActiveFocus();field->setProperty("text",folder);QVERIFY(QMetaObject::invokeMethod(field,"textEdited"));
+        auto* start=window->findChild<QQuickItem*>("startButton");QVERIFY(start);
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,start->mapToScene(QPointF(start->width()/2,start->height()/2)).toPoint());
+        QTRY_COMPARE_WITH_TIMEOUT(controller.successCount(),1,10000);QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QCOMPARE(controller.outputFolder(),folder);QVERIFY(QFile::exists(directory.filePath("out/notes.txt.huf")));
+    }
+    void removalPreservesUnrelatedInspector() {
+        QTemporaryDir directory; const auto a=directory.filePath("a.txt"),b=directory.filePath("b.txt");
+        for(const auto& path:{a,b}){QFile f(path);QVERIFY(f.open(QIODevice::WriteOnly));f.write("bytes");}
+        BatchController controller;controller.addFiles({a,b});QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        QQmlApplicationEngine engine;engine.setInitialProperties({{"controller",QVariant::fromValue(&controller)},{"savedTheme","light"}});
+        engine.loadFromModule("BitFoldTest","Main");QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window=qobject_cast<QQuickWindow*>(engine.rootObjects().front());QVERIFY(window);
+        const auto idA=controller.queue()->get(0)["jobId"],idB=controller.queue()->get(1)["jobId"];
+        QVERIFY(QMetaObject::invokeMethod(window,"toggleSelection",Q_ARG(QVariant,idA)));
+        QVERIFY(QMetaObject::invokeMethod(window,"selectJob",Q_ARG(QVariant,idB)));
+        QVERIFY(QMetaObject::invokeMethod(window,"removeSelection"));
+        QCOMPARE(controller.queueCount(),1);QCOMPARE(window->property("selectedId").toString(),idB.toString());
+        QCOMPARE(window->property("selectedJob").toMap()["jobId"],idB);
+        QVERIFY(QMetaObject::invokeMethod(window,"toggleSelection",Q_ARG(QVariant,idB)));
+        QVERIFY(QMetaObject::invokeMethod(window,"removeSelection"));
+        QCOMPARE(controller.queueCount(),0);QVERIFY(window->property("selectedId").toString().isEmpty());
+        QVERIFY(window->property("selectedJob").isNull());
+    }
+    void largeImportKeepsActualWindowResponsive() {
+        QTemporaryDir directory;QVERIFY(QDir().mkdir(directory.filePath("out")));
+        QStringList sources;
+        for(int i=0;i<400;++i) {
+            const auto folder=directory.filePath(QString::number(i));QVERIFY(QDir().mkdir(folder));
+            const auto path=folder+"/same.pdf";QFile file(path);QVERIFY(file.open(QIODevice::WriteOnly));file.write("PDF bytes");sources<<path;
+        }
+        BatchController controller;controller.setOutputFolder(directory.filePath("out"));
+        QQmlApplicationEngine engine;QList<QQmlError> warnings;
+        connect(&engine,&QQmlEngine::warnings,this,[&](const QList<QQmlError>& errors){warnings.append(errors);});
+        engine.setInitialProperties({{"controller",QVariant::fromValue(&controller)},{"savedTheme","light"}});
+        engine.loadFromModule("BitFoldTest","Main");QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window=qobject_cast<QQuickWindow*>(engine.rootObjects().front());QVERIFY(window);
+        window->resize(1180,780);window->show();QTest::qWait(100);
+        auto* start=window->findChild<QQuickItem*>("startButton");QVERIFY(start);
+        auto* cancel=window->findChild<QQuickItem*>("cancelButton");QVERIFY(cancel);
+        QElapsedTimer elapsed;elapsed.start();qint64 last=0,gap=0;int ticks=0;
+        QTimer heartbeat;heartbeat.setInterval(20);
+        connect(&heartbeat,&QTimer::timeout,this,[&]{auto now=elapsed.elapsed();gap=qMax(gap,now-last);last=now;++ticks;});
+        heartbeat.start();controller.addFiles(sources);
+        QVERIFY(controller.preparing());QVERIFY(!start->isEnabled());QVERIFY(cancel->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
+        gap=qMax(gap,elapsed.elapsed()-last);heartbeat.stop();
+        QCOMPARE(controller.queueCount(),400);QVERIFY(start->isEnabled());QVERIFY(gap<500);QVERIFY(ticks>0);
+        auto* view=window->findChild<QQuickItem*>("queueView");QVERIFY(view);
+        QTRY_COMPARE(view->property("count").toInt(),400);
+        qInfo()<<"Rendered QML 400-file import ms:"<<elapsed.elapsed()<<"heartbeat ticks:"<<ticks<<"maximum gap ms:"<<gap;
+        for(const auto& warning:warnings)qWarning().noquote()<<warning.toString();
+        QVERIFY2(warnings.isEmpty(),"Bulk import produced QML warnings");
+    }
     void filePickerAndExternalBatchDrop() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         const auto pdf=directory.filePath(QString::fromUtf8("lecture #1 50% λ.pdf"));
@@ -174,14 +260,14 @@ private slots:
         window->show(); QTest::qWait(100);
         auto* picker=window->findChild<QObject*>("filesDialog"); QVERIFY(picker);
         QVERIFY(picker->setProperty("selectedFile",QUrl::fromLocalFile(pdf)));
-        QVERIFY(QMetaObject::invokeMethod(picker,"accepted"));
+        QVERIFY(QMetaObject::invokeMethod(picker,"accepted")); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         for(const auto& warning:warnings) qWarning().noquote()<<warning.toString();
         QCOMPARE(controller.queueCount(),1);
         QCOMPARE(controller.queue()->get(0)["inputPath"].toString(),QFileInfo(pdf).absoluteFilePath());
         // currentFiles is the writable alias used to seed the native helper's
         // multi-selection; accepted still executes the real selectedFiles handler.
         QVERIFY(picker->setProperty("currentFiles",QVariant::fromValue(QList<QUrl>{QUrl::fromLocalFile(pdf),QUrl::fromLocalFile(second)})));
-        QVERIFY(QMetaObject::invokeMethod(picker,"accepted"));
+        QVERIFY(QMetaObject::invokeMethod(picker,"accepted")); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         QCOMPARE(controller.queueCount(),2); // The previously added PDF is deduplicated.
         auto* area=window->findChild<QQuickItem*>("queueDropArea"); QVERIFY(area);
         const auto position=area->mapToScene(QPointF(area->width()/2,area->height()/2));
@@ -189,7 +275,7 @@ private slots:
         QDragEnterEvent enter(position.toPoint(),Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
         QCoreApplication::sendEvent(window,&enter); QVERIFY(enter.isAccepted());
         QDropEvent drop(position,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
-        QCoreApplication::sendEvent(window,&drop); QVERIFY(drop.isAccepted());
+        QCoreApplication::sendEvent(window,&drop); QVERIFY(drop.isAccepted()); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         QCOMPARE(controller.queueCount(),3);
         auto* view=window->findChild<QQuickItem*>("queueView"); QVERIFY(view);
         QTRY_COMPARE(view->property("count").toInt(),3);
@@ -267,7 +353,7 @@ private slots:
           QByteArray chunk(1024*1024,'\0');
           for (int i=0;i<chunk.size();++i) chunk[i]=char(i%256);
           for (int i=0;i<64;++i) QCOMPARE(file.write(chunk),qint64(chunk.size())); }
-        BatchController controller; controller.addFiles({source});
+        BatchController controller; controller.addFiles({source}); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000);
         QQmlApplicationEngine engine;
         QList<QQmlError> warnings;
         connect(&engine,&QQmlEngine::warnings,this,[&](const QList<QQmlError>& errors) { warnings.append(errors); });

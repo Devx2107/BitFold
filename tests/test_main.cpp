@@ -2,6 +2,7 @@
 #include "core/bitio.h"
 #include "core/crc32.h"
 #include "core/format.h"
+#include "platform/windows_files.h"
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -280,6 +281,23 @@ int main() {
                 if(p.percent==100) require(f.didPublish,"reported 100 before commit");
             });
             require(r.status==Status::Success && last==100,"completion progress missing");
+        });
+        test("native output filename validation precedes file creation", [] {
+            const auto directory=std::filesystem::temp_directory_path() /
+                (L"BitFold-name-test-"+std::to_wstring(std::chrono::steady_clock::now().time_since_epoch().count()));
+            std::filesystem::create_directory(directory);
+            struct Cleanup { std::filesystem::path p; ~Cleanup(){std::error_code e; std::filesystem::remove_all(p,e);} } cleanup{directory};
+            const auto source=directory/L"source.bin"; writeFile(source,{1,2,3}); std::atomic_bool cancel{false};
+            for (const auto* name : {L"output.huf ",L"output.huf."}) {
+                const auto result=compress(source,directory/name,{},cancel);
+                require(result.status==Status::Failed && result.error==ErrorCode::InvalidPath,"unusable output name accepted");
+                require(result.message.find("space or a period")!=std::string::npos,"unhelpful trailing-name error");
+            }
+            const auto limit=outputNameLimit(directory);
+            const auto result=compress(source,directory/std::wstring(limit+1,L'x'),{},cancel);
+            require(result.error==ErrorCode::InvalidPath && result.message.find("too long")!=std::string::npos,"long output name not rejected clearly");
+            require(std::distance(std::filesystem::directory_iterator(directory),std::filesystem::directory_iterator{})==1,"invalid name created output or a temporary file");
+            require(fileBytes(source)==Bytes({1,2,3}),"validation modified source");
         });
         test("native Unicode paths, overwrite, missing file and destination race", [] {
             const auto directory=std::filesystem::temp_directory_path() /

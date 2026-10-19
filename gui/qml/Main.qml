@@ -23,6 +23,8 @@ ApplicationWindow {
     property string themeChoice: "system"
     property bool darkMode: false
     property int elapsedSeconds: 0
+    property string folderDraft: ""
+    property bool folderDraftDirty: false
     readonly property bool motionActive: !reducedMotion && visible && visibility !== Window.Minimized
                                         && Qt.application.state === Qt.ApplicationActive
     readonly property bool textEditing: activeFocusItem !== null && typeof activeFocusItem.selectAll === "function"
@@ -47,8 +49,7 @@ ApplicationWindow {
     }
     function startBatch() {
         // Keyboard activation must commit the output-folder draft too.
-        outputFolderField.editingFinished()
-        controller.start()
+        controller.startWithOutputFolder(outputFolderField.text)
     }
     function selectJob(id) {
         selectedId = id
@@ -64,10 +65,7 @@ ApplicationWindow {
     function removeSelection() {
         controller.remove(selectedIdsList)
         selectedIdsList = []
-        if (selectedId !== "" && selectedIdsList.indexOf(selectedId) < 0) {
-            selectedId = ""
-            selectedJob = null
-        }
+        reconcileSelection()
     }
     function reconcileSelection() {
         let valid = []
@@ -125,7 +123,10 @@ ApplicationWindow {
     Connections {
         target: controller
         function onCloseReady() { root.close() }
-        function onBusyChanged() { if (controller.busy) root.elapsedSeconds = 0 }
+        function onBusyChanged() {
+            if (controller.busy) root.elapsedSeconds = 0
+            else if (root.folderDraftDirty && root.folderDraft === controller.outputFolder) root.folderDraftDirty = false
+        }
     }
     Timer { interval: 1000; running: controller.busy; repeat: true; onTriggered: root.elapsedSeconds++ }
     onClosing: function(close) {
@@ -145,7 +146,7 @@ ApplicationWindow {
     FolderDialog {
         id: folderDialog
         title: "Save batch outputs to"
-        onAccepted: controller.setOutputFolder(selectedFolder.toString())
+        onAccepted: { root.folderDraftDirty = false; controller.setOutputFolder(selectedFolder.toString()) }
     }
 
     header: ToolBar {
@@ -183,7 +184,7 @@ ApplicationWindow {
     }
 
     Shortcut { sequence: "Ctrl+O"; enabled: !controller.busy; onActivated: filesDialog.open() }
-    Shortcut { sequence: "Ctrl+Enter"; enabled: controller.canStart; onActivated: root.startBatch() }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: controller.canStart; onActivated: root.startBatch() }
     Shortcut { sequence: "Alt+C"; onActivated: controller.cancel() }
     Shortcut { sequence: "Delete"; enabled: !root.textEditing && !controller.busy; onActivated: root.removeSelection() }
     Shortcut { sequence: "Ctrl+A"; enabled: !root.textEditing; onActivated: {
@@ -213,7 +214,13 @@ ApplicationWindow {
                     Layout.preferredWidth: 220
                 }
                 Label { text: "Output" }
-                TextField { id: outputFolderField; objectName: "outputFolderField"; text: controller.outputFolder; placeholderText: "Beside each source file"; enabled: !controller.busy; Layout.fillWidth: true; Layout.minimumWidth: 80; onEditingFinished: controller.outputFolder = text }
+                TextField {
+                    id: outputFolderField; objectName: "outputFolderField"
+                    text: root.folderDraftDirty ? root.folderDraft : controller.outputFolder
+                    placeholderText: "Beside each source file"; enabled: !controller.busy
+                    Layout.fillWidth: true; Layout.minimumWidth: 80
+                    onTextEdited: { root.folderDraft = text; root.folderDraftDirty = true }
+                }
                 MotionButton { text: "Choose folder"; reducedMotion: root.reducedMotion; enabled: !controller.busy; onClicked: folderDialog.open() }
             }
         }
@@ -324,7 +331,7 @@ ApplicationWindow {
                             FileBadge { visible: queueView.height >= 240; fileName: "files.huf"; darkMode: root.darkMode; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 58; Layout.preferredHeight: 64 }
                             Label { text: "Drop files to begin."; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
                             Label { text: "Add PDFs, images, documents, or .huf archives.\nYour files stay on your device."; opacity: 0.65; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            MotionButton { text: "Add files"; primary: true; reducedMotion: root.reducedMotion; Layout.alignment: Qt.AlignHCenter; onClicked: filesDialog.open() }
+                            MotionButton { text: "Add files"; primary: true; reducedMotion: root.reducedMotion; enabled: !controller.busy; Layout.alignment: Qt.AlignHCenter; onClicked: filesDialog.open() }
                             Label { visible: queueView.height >= 210; text: "Ctrl+O to browse · Ctrl+Enter to start"; opacity: 0.5; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
                         }
                         DropArea {
@@ -406,11 +413,11 @@ ApplicationWindow {
                 StatusPill { state: controller.busy ? "Processing" : controller.failedCount ? "Failed" : controller.cancelledCount && !controller.pendingCount ? "Cancelled" : controller.successCount && !controller.pendingCount ? "Completed" : "Queued"; text: controller.busy ? "Working" : controller.failedCount ? "Needs attention" : controller.cancelledCount && !controller.pendingCount ? "Stopped" : controller.successCount && !controller.pendingCount ? "Complete" : "Ready"; darkMode: root.darkMode; reducedMotion: root.reducedMotion }
                 Label { text: controller.status; elide: Text.ElideRight; Layout.fillWidth: true; ToolTip.visible: statusHover.hovered; ToolTip.text: text; HoverHandler { id: statusHover } }
                 Label { visible: controller.busy; text: root.elapsedSeconds + "s elapsed"; opacity: 0.6; font.pixelSize: 12 }
-                Label { text: controller.overallProgress + "%"; opacity: 0.7; font.weight: Font.DemiBold }
+                Label { text: (controller.preparing ? controller.preparationProgress : controller.overallProgress) + "%"; opacity: 0.7; font.weight: Font.DemiBold }
             }
                 ProgressTrack {
                     objectName: "overallProgressBar"
-                    value: controller.overallProgress; Layout.fillWidth: true; Layout.preferredHeight: 6
+                    value: controller.preparing ? controller.preparationProgress : controller.overallProgress; Layout.fillWidth: true; Layout.preferredHeight: 6
                     busy: controller.busy; reducedMotion: root.reducedMotion; darkMode: root.darkMode; animationActive: root.motionActive
                 }
             RowLayout {
@@ -420,7 +427,7 @@ ApplicationWindow {
             MotionButton { objectName: "cancelButton"; text: controller.cancelling ? "Cancelling…" : "Cancel"; visible: controller.busy; reducedMotion: root.reducedMotion; enabled: !controller.cancelling; onClicked: controller.cancel() }
             MotionButton {
                 objectName: "startButton"
-                text: controller.busy ? "Working…" : "Start batch"; enabled: controller.canStart; primary: true; reducedMotion: root.reducedMotion; onClicked: root.startBatch()
+                text: controller.preparing ? "Preparing…" : controller.busy ? "Working…" : "Start batch"; enabled: controller.canStart; primary: true; reducedMotion: root.reducedMotion; onClicked: root.startBatch()
             }
             }
         }

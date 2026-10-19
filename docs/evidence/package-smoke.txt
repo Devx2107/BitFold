@@ -1,1 +1,1 @@
-﻿PASS: packaged native Qt startup and CLI round-trip with development PATH and Qt environment removed.
+PASS: packaged native Qt startup and CLI round-trip with development PATH and Qt environment removed.

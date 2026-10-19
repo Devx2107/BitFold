@@ -23,9 +23,18 @@ clone must be built and packaged before the app is available there.
 - Each input produces its own output; a batch is not a multi-file archive.
 - Existing files are never overwritten. Numbered copies keep their extensions:
   `report (1).pdf` when restoring, or `report (1).pdf.huf` when compressing.
+- File inspection and output naming run in the background. Wait for preparation
+  to finish before starting; **Cancel** during preparation leaves the queue unchanged.
+- A typed output-folder draft is applied when you start the batch. **Choose folder**
+  applies the chosen folder immediately and prepares pending names again.
 - Edit a pending/unsuccessful file's output path in the details panel.
 - **Cancel** stops the active file safely and leaves unstarted files queued.
-- **Retry unsuccessful** requeues failed/cancelled files; then start the batch again.
+- **Retry unsuccessful** requeues failed/cancelled files using current batch settings.
+  With unchanged settings, explicit output paths are retained; later explicit edits
+  take precedence. Changing batch settings regenerates pending destinations.
+- Long automatic names are shortened while preserving extensions and collision
+  numbers. Explicit names that are too long or end in a space/period fail with a
+  message and remain editable.
 - Drag the divider to resize file details. Its width is remembered.
 - System, Light, and Dark themes are available. Queue history lasts one session.
 

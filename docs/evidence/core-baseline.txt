@@ -35,5 +35,6 @@ PASS callback failure cleanup
 PASS cancellation at every active stage
 PASS pre-cancel and post-commit cancellation
 PASS progress is monotonic and only completes after commit
+PASS native output filename validation precedes file creation
 PASS native Unicode paths, overwrite, missing file and destination race
-38 test groups passed.
+39 test groups passed.

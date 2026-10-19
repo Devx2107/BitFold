@@ -41,7 +41,7 @@ if(HUFFMAN_BUILD_GUI)
   find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2)
   qt_standard_project_setup(REQUIRES 6.8)
   qt_add_executable(HuffmanTool WIN32 gui/main.cpp gui/BatchController.cpp
-    gui/BatchController.h gui/Worker.cpp gui/Worker.h resources/resources.qrc resources/windows.rc)
+    gui/BatchController.h gui/Preparation.cpp gui/Preparation.h gui/Worker.cpp gui/Worker.h resources/resources.qrc resources/windows.rc)
   qt_add_qml_module(HuffmanTool
     URI BitFold
     VERSION 1.0
@@ -55,7 +55,7 @@ if(HUFFMAN_BUILD_GUI)
   if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
     qt_add_executable(gui_tests tests/gui_tests.cpp gui/BatchController.cpp gui/BatchController.h
-      gui/Worker.cpp gui/Worker.h resources/resources.qrc)
+      gui/Preparation.cpp gui/Preparation.h gui/Worker.cpp gui/Worker.h resources/resources.qrc)
     target_include_directories(gui_tests PRIVATE gui)
     target_link_libraries(gui_tests PRIVATE huffman_core Qt6::Quick Qt6::Test Psapi)
     bitfold_warnings(gui_tests)
@@ -70,7 +70,7 @@ if(HUFFMAN_BUILD_GUI)
     set_tests_properties(gui_tests PROPERTIES ENVIRONMENT_MODIFICATION
       "PATH=path_list_prepend:${qt_bin};QT_PLUGIN_PATH=path_list_prepend:${qt_plugins}")
     qt_add_executable(quick_tests tests/quick_tests.cpp gui/BatchController.cpp gui/BatchController.h
-      gui/Worker.cpp gui/Worker.h)
+      gui/Preparation.cpp gui/Preparation.h gui/Worker.cpp gui/Worker.h)
     qt_add_qml_module(quick_tests URI BitFoldTest VERSION 1.0
       OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml-tests/BitFoldTest"
       QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml gui/qml/AmbientBackground.qml
