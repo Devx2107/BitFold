@@ -25,9 +25,15 @@ requirements for the exact binaries being distributed. Qt's source can be rebuil
 and compatible DLLs substituted in the application folder. This project imposes
 no restriction on reverse engineering for debugging modifications to Qt.
 
-The Visual C++ runtime is provided by Microsoft under its own terms. Install the
-official supported x64 Redistributable; do not extract arbitrary DLLs from system
-directories. The packaging script does not redistribute compiler runtime DLLs.
+The Visual C++ runtime is provided by Microsoft under its own terms. The Windows
+Setup EXE embeds the official, signed x64 Redistributable and installs it when a
+sufficient version is missing. The portable package does not contain compiler
+runtime DLLs. No runtime DLLs are copied out of Windows system directories. The
+shared Microsoft runtime is retained when BitFold is uninstalled.
+
+Windows Setup is built using Inno Setup 7.1.0, copyright (C) 1997-2026 Jordan
+Russell; portions copyright (C) 2000-2026 Martijn Laan. https://jrsoftware.org/
+Its unmodified license is retained under `licenses/InnoSetup.txt`.
 
 Development/testing tools (CMake, MSVC, Python, aqtinstall) are not bundled into the
 application. aqtinstall was used only to retrieve the official Qt binary kit.

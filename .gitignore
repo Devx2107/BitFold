@@ -1,5 +1,7 @@
 /build*/
 /dist/
+/BitFold-Setup-*-x64.exe
+/BitFold-Setup-*-x64.exe.sha256
 /CMakeUserPresets.json
 *.user
 *.huf

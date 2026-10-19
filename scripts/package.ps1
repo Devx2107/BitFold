@@ -44,8 +44,12 @@ BitFold 1.0 — Windows x64
 
 Start HuffmanTool.exe. Keep every file and subfolder in this package together.
 If Microsoft runtime DLLs are missing, install the official supported x64 Visual
-C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe
+C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe
 Use a runtime at least as new as the compiler used for this build.
+
+For users who should not install dependencies separately, use the single-file
+BitFold-Setup installer. It includes the runtime and creates app shortcuts.
+See docs/INSTALLING.md.
 
 This package intentionally does not copy runtime DLLs from Windows system folders.
 Qt DLLs are dynamically linked and may be replaced with compatible builds.

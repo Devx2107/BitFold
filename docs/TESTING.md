@@ -27,6 +27,9 @@ used in these runs. This machine's ignored `CMakeUserPresets.json` supplies the
 | Layout coverage | Latest QML bounds checks at 1180 x 780 and 800 x 600; retained earlier light/dark and native visual inspections |
 | Latest core run in sandbox | 38 groups passed; final native-filesystem group could not finish because hard-link creation was denied |
 | Current unrestricted core run | All 39 groups passed, including hard links, source locking, and publication races |
+| Installer runtime policy | 19 checks passed: numeric versions, success/failure/cancellation, already-installed results, and restart handling |
+| Installer build guards | 7 rejection checks passed, including unsigned/wrong-architecture prerequisites and output overwrite protection |
+| Native installer / reinstall / uninstall | Passed in an isolated per-user installation, including long paths, both shortcuts, all package file hashes, native startup, CLI restore, and preservation of user archives |
 | Clean PC / VM without developer tools | Not performed |
 
 The six-bug fix was verified on 2026-10-19. The final CTest run with native
@@ -103,11 +106,32 @@ sandbox result remains labelled incomplete.
 
 ## Deployment acceptance
 
-The retained package is **`dist/BitFold`**. Local deployment still reports absent
+The recommended shareable artifact is **`BitFold-Setup-1.0.0-x64.exe`** at the
+repository root.
+It contains the complete portable package and the signed Microsoft x64 runtime
+installer. The retained portable package is **`dist/BitFold`**. Local deployment still reports absent
 optional translations and DXC compiler DLLs; local native rendering and startup
-passed. Before claiming clean-PC readiness, test the complete folder on a clean
-Windows 11 x64 machine/VM, installing a supported x64 Visual C++ Redistributable
-at least as new as the build compiler if needed.
+passed. Setup installs its bundled runtime automatically if a sufficient x64
+version is missing. See [INSTALLING.md](INSTALLING.md).
+
+The installer was verified on 2026-10-19 using Inno Setup 7.1.0. The native test
+installed every package file into a deeply nested folder, checked all SHA-256
+hashes, verified desktop/Start menu shortcuts and Windows uninstall registration,
+started the native Qt app with development paths removed, round-tripped a file,
+reinstalled, and uninstalled. User notes and archives survived both operations;
+the pre-existing shared runtime was unchanged. An earlier Inno Setup 6 candidate
+failed in the long-path fixture and was replaced; it is not the retained installer.
+
+The host already had runtime 14.51.36247.0, so the native run exercised the
+prerequisite-skip path. The missing-runtime, elevation-denied, and real restart
+paths still need a disposable clean-machine test; policy tests cover their
+decision rules, not an actual Microsoft installation. Normal all-users Program
+Files installation and Windows 10 have not been exercised. The installer is not
+Authenticode-signed.
+
+Before claiming clean-PC readiness, run Setup on a clean Windows 11 x64 VM with
+the network disconnected and no Visual C++ runtime installed. Check that the
+bundled prerequisite installs and BitFold starts through Finish and both shortcuts.
 
 Verify double-click launch, text/PNG/PDF restoration, Unicode paths, cancellation,
 corrupt-input rejection, repeated batches, drag/drop, and closing during work.

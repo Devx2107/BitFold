@@ -87,3 +87,30 @@ together, including Qt runtime files, licenses, source archives, and notices.
 
 Read [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the clean-machine
 acceptance checklist in [TESTING.md](TESTING.md) before redistributing.
+
+## Build the offline Windows installer
+
+Install [Inno Setup 7 or newer](https://jrsoftware.org/isdl.php) on the build PC.
+First stage and check the portable package above. Then run:
+
+```powershell
+./scripts/build-installer.ps1 `
+  -ISCC 'C:/Program Files/Inno Setup 7/ISCC.exe' `
+  -OutputDir 'C:/Build/BitFold-installer'
+```
+
+The builder downloads the official Microsoft x64 Redistributable into a temporary
+cache if `-VCRedist` is omitted. For an offline build, pass `-VCRedist` with an
+existing official `vc_redist.x64.exe`. The builder verifies its Microsoft signature,
+x64 identity, and version before embedding it. Its default minimum runtime,
+14.51.36231.0, corresponds to this release's MSVC toolset. When rebuilding with a
+newer toolset, update `-MinimumVCRuntime` to match it and supply a runtime at least
+that recent. End users do not need Inno Setup, Qt, Python, or developer tools.
+
+Build output is `BitFold-Setup-1.0.0-x64.exe` plus a `.sha256` checksum. Existing
+installer files are never overwritten. Keep build/test staging outside the repo;
+after verification, copy the EXE and checksum to the repository root. Only the EXE
+is needed for installation. The builder defaults to the repository root when
+`-OutputDir` is omitted. Retain the portable folder under `dist/BitFold`.
+
+See [INSTALLING.md](INSTALLING.md) for setup behavior and test commands below.

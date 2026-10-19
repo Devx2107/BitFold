@@ -5,13 +5,20 @@ coding. The engine uses plain C++17; the interface uses Qt 6 Quick/QML.
 
 ## Run the app
 
-Open **`dist/BitFold/HuffmanTool.exe`**. This is the single current distribution.
-Keep its entire folder together: the Qt DLLs, plugins, license notices, and source
-archives belong to the package. A supported x64 Visual C++ Redistributable may be
-required on another machine. See [verification limits](docs/TESTING.md).
+For another PC, share **[BitFold-Setup-1.0.0-x64.exe](BitFold-Setup-1.0.0-x64.exe)**
+from this folder. Double-click it, approve
+Windows' administrator prompt, and follow Setup. It includes Qt and the Microsoft
+x64 runtime, adds shortcuts and an uninstall entry, and offers to launch BitFold.
+No separate downloads or internet connection are needed during installation.
+See [installation details](docs/INSTALLING.md) and [verification limits](docs/TESTING.md).
 
-`dist/` and build output are generated locally and are not tracked by Git. A fresh
-clone must be built and packaged before the app is available there.
+For portable use, open **`dist/BitFold/HuffmanTool.exe`**. Keep that entire folder
+together, including Qt DLLs, plugins, license notices, and source archives.
+Portable use may require installing the Microsoft x64 runtime separately.
+
+The setup EXE, its checksum, `dist/`, and build output are generated locally and
+are not tracked by Git. A fresh clone must be built and packaged before the app
+is available there.
 
 ## Use it
 
@@ -83,10 +90,12 @@ actually been verified and the remaining checks.
 | `cli/` | Command-line compression and restoration |
 | `tests/` | Core, controller, rendered-QML, corpus, and package checks |
 | `resources/` | Application icon and Windows resources |
-| `scripts/` | Release packaging script |
+| `scripts/` | Portable packaging and offline installer builders |
+| `installer/` | Windows Setup definition and Microsoft runtime detection |
 | `docs/` | Build guide, architecture, format, verification, and demo notes |
 | `licenses/` | Third-party license texts; retain when distributing |
 | `dist/BitFold/` | Current generated runnable package |
+| `BitFold-Setup-1.0.0-x64.exe` | Single-file offline installer at the repo root; share this file |
 
 Build directories (`build*/`) are disposable CMake output. Machine-specific
 `CMakeUserPresets.json` is local and ignored. Source and documentation remain the
