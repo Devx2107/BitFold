@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Installer,
     [Parameter(Mandatory=$true)][string]$WorkDir,
     [Parameter(Mandatory=$true)][string]$Python,
-    [string]$PackageDir = 'dist/BitFold'
+    [string]$PackageDir = 'dist/BitFold',
+    [switch]$AllowExistingAllUsersInstallation
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -37,14 +38,51 @@ function Require-PackageFiles {
     Write-Output 'PASS: every installed package file matches its source SHA-256.'
 }
 
-# Never modify an existing BitFold installation or replace a user's shortcut.
+# /CURRENTUSER has a separate installation identity from an all-users install.
+# Opting in still requires preserving every existing machine file/registry value.
+$machineInstallations = @()
+function Get-MachineInstallationState($Installation) {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $Installation.View)
+    try {
+        $key = $base.OpenSubKey($uninstallKey)
+        if (-not $key) { throw 'Existing machine registration disappeared.' }
+        try {
+            $values = foreach ($name in ($key.GetValueNames() | Sort-Object)) {
+                [pscustomobject]@{ Name=$name; Kind=$key.GetValueKind($name).ToString(); Value=$key.GetValue($name) }
+            }
+        } finally { $key.Dispose() }
+    } finally { $base.Dispose() }
+    $files = foreach ($file in (Get-ChildItem -LiteralPath $Installation.Path -File -Recurse -Force | Sort-Object FullName)) {
+        [pscustomobject]@{ Path=$file.FullName; Hash=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash }
+    }
+    $commonShortcuts = foreach ($folder in @('CommonPrograms','CommonDesktopDirectory')) {
+        $shortcut = Join-Path ([Environment]::GetFolderPath($folder)) 'BitFold.lnk'
+        [pscustomobject]@{ Path=$shortcut; Hash=if(Test-Path -LiteralPath $shortcut){(Get-FileHash -LiteralPath $shortcut).Hash}else{''} }
+    }
+    ConvertTo-Json -Depth 5 -Compress ([ordered]@{ Registry=@($values); Files=@($files); Shortcuts=@($commonShortcuts) })
+}
+
+# Never modify an existing current-user installation or replace a user's shortcut.
 foreach ($hive in @('HKCU','HKLM')) {
     foreach ($view in @('Registry64','Registry32')) {
         $registryHive = if ($hive -eq 'HKCU') { [Microsoft.Win32.RegistryHive]::CurrentUser } else { [Microsoft.Win32.RegistryHive]::LocalMachine }
         $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($registryHive, $view)
         try {
             $existing = $baseKey.OpenSubKey($uninstallKey)
-            if ($existing) { $existing.Dispose(); throw 'An installed BitFold already exists. Run this test in a disposable VM/user profile.' }
+            if ($existing) {
+                try {
+                    if ($hive -ne 'HKLM' -or -not $AllowExistingAllUsersInstallation) {
+                        throw 'An installed BitFold already exists. Run this test in a disposable VM/user profile.'
+                    }
+                    $location = $existing.GetValue('InstallLocation')
+                    if (-not $location -or -not (Test-Path -LiteralPath $location -PathType Container)) {
+                        throw 'Cannot snapshot the existing all-users installation.'
+                    }
+                    $installation = [pscustomobject]@{View=$view; Path=(Resolve-Path -LiteralPath $location).Path; State=''}
+                    $installation.State = Get-MachineInstallationState $installation
+                    $machineInstallations += $installation
+                } finally { $existing.Dispose() }
+            }
         } finally { $baseKey.Dispose() }
     }
 }
@@ -54,6 +92,12 @@ Require ($runtimeBefore.Installed -eq 1 -and $runtimeVersion -ge [version]'14.51
 $shortcuts = @((Join-Path ([Environment]::GetFolderPath('Programs')) 'BitFold.lnk'),
     (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'BitFold.lnk'))
 foreach ($shortcut in $shortcuts) { Require (-not (Test-Path -LiteralPath $shortcut)) "no existing shortcut will be replaced: $shortcut" }
+foreach ($installation in $machineInstallations) {
+    if ($installDir.StartsWith($installation.Path.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -or
+        $installDir.Equals($installation.Path.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Test directory overlaps the existing installation.'
+    }
+}
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 $installed = $false
 $uninstalled = $false
@@ -98,5 +142,8 @@ try {
     if ($installed -and -not $uninstalled -and (Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe'))) {
         # Only invoke the uninstaller from the fresh, owned test directory.
         Run-Setup (Join-Path $installDir 'unins000.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+    }
+    foreach ($installation in $machineInstallations) {
+        Require ((Get-MachineInstallationState $installation) -ceq $installation.State) 'existing all-users files, registration, and shortcuts are unchanged.'
     }
 }

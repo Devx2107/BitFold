@@ -85,6 +85,9 @@ folder. After verification and closing running copies, retain the approved packa
 as `dist/BitFold` and remove obsolete generated distributions. Keep the whole folder
 together, including Qt runtime files, licenses, source archives, and notices.
 
+`-BuildDir` accepts either a multi-configuration build with `Release/` binaries or
+a single-configuration Ninja build whose CMake cache specifies `Release`.
+
 Read [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the clean-machine
 acceptance checklist in [TESTING.md](TESTING.md) before redistributing.
 
@@ -107,7 +110,7 @@ x64 identity, and version before embedding it. Its default minimum runtime,
 newer toolset, update `-MinimumVCRuntime` to match it and supply a runtime at least
 that recent. End users do not need Inno Setup, Qt, Python, or developer tools.
 
-Build output is `BitFold-Setup-1.0.0-x64.exe` plus a `.sha256` checksum. Existing
+Build output is `BitFold-Setup-1.0.1-x64.exe` plus a `.sha256` checksum. Existing
 installer files are never overwritten. Keep build/test staging outside the repo;
 after verification, copy the EXE and checksum to the repository root. Only the EXE
 is needed for installation. The builder defaults to the repository root when

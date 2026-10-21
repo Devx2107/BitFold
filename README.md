@@ -6,7 +6,7 @@ The desktop window is titled **BitFold Installer** and uses a solid background.
 
 ## Run the app
 
-For another PC, share **[BitFold-Setup-1.0.0-x64.exe](BitFold-Setup-1.0.0-x64.exe)**
+For another PC, share **[BitFold-Setup-1.0.1-x64.exe](BitFold-Setup-1.0.1-x64.exe)**
 from this folder. Double-click it, approve
 Windows' administrator prompt, and follow Setup. It includes Qt and the Microsoft
 x64 runtime, adds shortcuts and an uninstall entry, and offers to launch BitFold.
@@ -46,7 +46,10 @@ Use **Select All** or **Ctrl+A** to select the entire queue. Only each file's
 - Long automatic names are shortened while preserving extensions and collision
   numbers. Explicit names that are too long or end in a space/period fail with a
   message and remain editable.
-- Drag the divider to resize file details. Its width is remembered.
+- Drag the divider across the full workspace, including either edge to collapse
+  a panel. It remains available in compact windows and remembers your split.
+- Double-click the divider, or focus it and press Home, to restore the default.
+  Narrow queue controls and file rows can scroll horizontally.
 - System, Light, and Dark themes are available. Queue history lasts one session.
 
 Restore removes the final `.huf` from the archive's name. Older numbered archives
@@ -100,7 +103,7 @@ actually been verified and the remaining checks.
 | `docs/` | Build guide, architecture, format, verification, and demo notes |
 | `licenses/` | Third-party license texts; retain when distributing |
 | `dist/BitFold/` | Current generated runnable package |
-| `BitFold-Setup-1.0.0-x64.exe` | Single-file offline installer at the repo root; share this file |
+| `BitFold-Setup-1.0.1-x64.exe` | Single-file offline installer at the repo root; share this file |
 
 Build directories (`build*/`) are disposable CMake output. Machine-specific
 `CMakeUserPresets.json` is local and ignored. Source and documentation remain the

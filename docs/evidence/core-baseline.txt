@@ -1,3 +1,10 @@
+1/4 Testing: huffman_tests
+1/4 Test: huffman_tests
+Command: "C:/Users/DevX/Documents/Codex/2026-10-17/plan-huffman-compression-tool-c-and/work/build-current/huffman_tests.exe"
+Directory: C:/Users/DevX/Documents/Codex/2026-10-17/plan-huffman-compression-tool-c-and/work/build-current
+"huffman_tests" start time: Oct 21 20:29 India Standard Time
+Output:
+----------------------------------------------------------
 PASS CRC standard check vector
 PASS known weighted length and prefix property
 PASS deterministic tie ordering
@@ -38,3 +45,10 @@ PASS progress is monotonic and only completes after commit
 PASS native output filename validation precedes file creation
 PASS native Unicode paths, overwrite, missing file and destination race
 39 test groups passed.
+<end of output>
+Test time =   0.15 sec
+----------------------------------------------------------
+Test Passed.
+"huffman_tests" end time: Oct 21 20:29 India Standard Time
+"huffman_tests" time elapsed: 00:00:00
+----------------------------------------------------------

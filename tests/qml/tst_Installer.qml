@@ -64,6 +64,8 @@ TestCase {
         verify(ui !== null)
         ui.show()
         verify(waitForRendering(ui.contentItem))
+        ui.resizeInspector(320)
+        tryCompare(findChild(ui, "inlineInspector"), "width", 320)
     }
     function cleanup() {
         ui.close()
@@ -80,6 +82,57 @@ TestCase {
         verify(background !== null)
         verify(!background.gradient)
         compare(background.color, ui.color)
+    }
+    function dragDetailsTo(width) {
+        const handle = findChild(ui, "workspaceDivider")
+        const inspector = findChild(ui, "inlineInspector")
+        const origin = handle.mapToItem(ui.contentItem, handle.width / 2, handle.height / 2)
+        const delta = inspector.width - width
+        mousePress(ui.contentItem, origin.x, origin.y)
+        mouseMove(ui.contentItem, origin.x + (delta < 0 ? -20 : 20), origin.y, 30)
+        mouseMove(ui.contentItem, origin.x + delta, origin.y, 50)
+        mouseRelease(ui.contentItem, origin.x + delta, origin.y)
+        tryVerify(function() { return Math.abs(inspector.width - width) < 1 })
+        verify(handle.visible)
+    }
+    function test_dividerFullRange_data() {
+        return [{tag: "wide", windowWidth: 1180}, {tag: "compact", windowWidth: 800}]
+    }
+    function test_dividerFullRange(data) {
+        ui.width = data.windowWidth
+        const workspace = findChild(ui, "workspaceSplit")
+        const inspector = findChild(ui, "inlineInspector")
+        const queue = findChild(ui, "queuePanel")
+        const handle = findChild(ui, "workspaceDivider")
+        wait(100)
+        ui.selectJob("job-0")
+        verify(inspector.visible)
+        const span = workspace.width - handle.width
+        dragDetailsTo(span)
+        verify(queue.width < 1, "Queue can collapse completely")
+        verify(inspector.width > 640, "No old inspector maximum remains")
+        grabImage(ui.contentItem.parent).save("divider-" + data.tag + "-full-details.png")
+        dragDetailsTo(0)
+        verify(inspector.width < 1, "Details can collapse completely")
+        verify(handle.x >= 0 && handle.x + handle.width <= workspace.width + 1)
+        grabImage(ui.contentItem.parent).save("divider-" + data.tag + "-full-queue.png")
+        dragDetailsTo(80)
+        verify(inspector.width < 300, "No old inspector minimum remains")
+        const center = handle.mapToItem(ui.contentItem, handle.width / 2, handle.height / 2)
+        mouseDoubleClickSequence(ui.contentItem, center.x, center.y)
+        tryCompare(inspector, "width", 320)
+        ui.resizeInspector(span)
+        tryVerify(function() { return queue.width < 1 })
+        ui.width = data.windowWidth === 1180 ? 800 : 1180
+        tryVerify(function() { return queue.width < 1 })
+        ui.resizeInspector(0)
+        tryCompare(inspector, "width", 0)
+        ui.width = data.windowWidth
+        tryCompare(inspector, "width", 0)
+        tryCompare(workspace, "width", span + handle.width)
+        handle.forceActiveFocus()
+        keyClick(Qt.Key_Home)
+        tryCompare(inspector, "width", 320)
     }
     function test_onlySelectButtonHighlights() {
         const row = firstRow()

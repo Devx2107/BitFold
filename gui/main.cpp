@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName("BitFold");
     QGuiApplication::setApplicationDisplayName("BitFold Installer");
-    QGuiApplication::setApplicationVersion("1.0.0");
+    QGuiApplication::setApplicationVersion("1.0.1");
     QGuiApplication::setOrganizationName("BitFold");
     QSettings settings;
     BatchController controller;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BitFold VERSION 1.0.0 LANGUAGES CXX)
+project(BitFold VERSION 1.0.1 LANGUAGES CXX)
 option(HUFFMAN_BUILD_GUI "Build the Qt Quick desktop application" ON)
 option(HUFFMAN_SANITIZE "Enable AddressSanitizer" OFF)
 include(CTest)
@@ -70,7 +70,7 @@ if(HUFFMAN_BUILD_GUI)
     target_compile_definitions(qml_ui_tests PRIVATE
       QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
     bitfold_warnings(qml_ui_tests)
-    add_test(NAME qml_ui_tests COMMAND qml_ui_tests)
+    add_test(NAME qml_ui_tests COMMAND qml_ui_tests -o qml-ui-test-results.txt,txt)
     set_tests_properties(qml_ui_tests PROPERTIES TIMEOUT 60 ENVIRONMENT
       "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     # The kit's DLLs must be available to test binaries without editing the global PATH.

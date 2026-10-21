@@ -56,9 +56,18 @@ The GUI has three layers:
 `Main.qml` owns the workspace and resizable divider. `QueueDelegate.qml` renders
 one job; `Inspector.qml` displays its paths and results. `MotionButton.qml`,
 `FileBadge.qml`, `StatusPill.qml`, and `ProgressTrack.qml` are reusable controls.
-`AmbientBackground.qml` moves cached gradient textures and pauses ambient drift
-while the application is inactive/minimized. No animation changes engine progress
-or the operation result.
+The current window uses a solid background. `AmbientBackground.qml` remains a
+reusable component; it is not instantiated by the current main window. Control
+animations do not change engine progress or operation results.
+
+The workspace divider has zero-width minima for both panels and no arbitrary
+inspector cap. The only maximum is the available workspace minus its 16-pixel
+handle, so either panel can collapse while the handle stays accessible. It stays
+inline at compact widths. Panel content is clipped; queue actions and rows scroll
+horizontally when necessary. Mouse dragging and keyboard adjustment share the
+same bounds, and double-click/Home reset to 320 pixels. The saved split ratio
+survives window resizing and reopening; the old pixel-width preference is used
+when migrating settings that do not yet have a ratio.
 
 The QML-independent BatchController owns the JobQueueModel. `busy` covers both
 preparation and file processing; `preparing` and `preparationProgress` expose the

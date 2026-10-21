@@ -28,6 +28,12 @@ private slots:
             QGuiApplication::setFont(QFont("Segoe UI", 10));
         }
     }
+    void init() {
+        QSettings settings;
+        settings.setValue("inspectorWidth", 320);
+        settings.setValue("inspectorRatio", -1);
+        settings.sync();
+    }
     void actualQmlEditingShortcutsAndLayouts() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         const auto a=directory.filePath("first.txt"), b=directory.filePath("second.txt");
@@ -334,9 +340,24 @@ private slots:
         QTest::qWait(180); QCOMPARE(window->grabWindow(),firstFrame);
         const auto screenshot=qEnvironmentVariable("BITFOLD_QUICK_SCREENSHOT");
         if (!screenshot.isEmpty()) QVERIFY(window->grabWindow().save(screenshot+"static.png"));
-        window->resize(800,600); QTest::qWait(50); QVERIFY(!inspector->isVisible());
+        window->resize(800,600); QTest::qWait(50); QVERIFY(inspector->isVisible());
         window->resize(1180,780); QTest::qWait(50); QVERIFY(inspector->isVisible());
         QCOMPARE(qRound(inspector->width()),320);
+        QVERIFY(QMetaObject::invokeMethod(window,"resizeInspector",Q_ARG(QVariant,80)));
+        QTRY_COMPARE(qRound(inspector->width()),80);
+        QTRY_COMPARE(QSettings().value("inspectorWidth").toInt(),80);
+        {
+            QQmlApplicationEngine reopened;
+            reopened.setInitialProperties({{"controller",QVariant::fromValue(&controller)},{"savedTheme","light"}});
+            reopened.loadFromModule("BitFoldTest","Main");
+            QVERIFY(!reopened.rootObjects().isEmpty());
+            auto* restored=qobject_cast<QQuickWindow*>(reopened.rootObjects().front()); QVERIFY(restored);
+            restored->resize(1180,780); restored->show();
+            auto* restoredInspector=restored->findChild<QQuickItem*>("inlineInspector"); QVERIFY(restoredInspector);
+            QTRY_COMPARE(qRound(restoredInspector->width()),80);
+            restored->close();
+        }
+        QVERIFY(QMetaObject::invokeMethod(window,"resizeInspector",Q_ARG(QVariant,320)));
         for(const auto& warning:warnings) qWarning().noquote()<<warning.toString();
         QVERIFY2(warnings.isEmpty(),"Split view or background emitted QML runtime warnings");
     }

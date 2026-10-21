@@ -2,7 +2,7 @@
 
 ## What to send
 
-Send **`BitFold-Setup-1.0.0-x64.exe`** from the repository's main folder.
+Send **`BitFold-Setup-1.0.1-x64.exe`** from the repository's main folder.
 It is a single offline installer; the checksum file is optional for verification.
 Users do not need to install Qt, Python, Visual Studio, or a runtime separately.
 
@@ -66,7 +66,7 @@ shortcut access, Python 3, and a host that already has the required runtime:
 
 ```powershell
 ./tests/installer_smoke.ps1 `
-  -Installer C:/Build/BitFold-installer/BitFold-Setup-1.0.0-x64.exe `
+  -Installer C:/Build/BitFold-installer/BitFold-Setup-1.0.1-x64.exe `
   -WorkDir C:/Build/BitFold-installer-tests `
   -Python C:/Python312/python.exe
 ```

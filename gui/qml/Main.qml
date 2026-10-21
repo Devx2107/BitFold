@@ -17,7 +17,7 @@ ApplicationWindow {
     title: "BitFold Installer"
     property string selectedId: ""
     property var selectedJob: null
-    property bool inspectorOpen: width >= 1100
+    property bool splitReady: false
     property var selectedIdsList: []
     property int selectedCount: selectedIdsList.length
     property string themeChoice: "system"
@@ -33,6 +33,7 @@ ApplicationWindow {
         id: preferences
         property bool reducedMotion: false
         property real inspectorWidth: 320
+        property real inspectorRatio: -1
     }
     SystemPalette { id: systemPalette }
 
@@ -40,8 +41,26 @@ ApplicationWindow {
         darkMode = themeChoice === "dark" || (themeChoice === "system" && systemPalette.window.hsvValue < 0.5)
     }
     function resizeInspector(width) {
-        inlineInspector.SplitView.preferredWidth = Math.max(300, Math.min(width, inlineInspector.SplitView.maximumWidth))
-        preferences.inspectorWidth = inlineInspector.SplitView.preferredWidth
+        const span = Math.max(0, workspace.width - 16)
+        const requested = Math.max(0, Math.min(width, span))
+        inlineInspector.SplitView.preferredWidth = requested
+        preferences.inspectorWidth = requested
+        if (span > 0) preferences.inspectorRatio = requested / span
+    }
+    function rememberSplit() {
+        if (!splitReady || workspace.width <= 16) return
+        preferences.inspectorWidth = inlineInspector.width
+        preferences.inspectorRatio = Math.max(0, Math.min(1, inlineInspector.width / (workspace.width - 16)))
+    }
+    function restoreSplit() {
+        if (!splitReady || workspace.resizing) return
+        const span = Math.max(0, workspace.width - 16)
+        inlineInspector.SplitView.preferredWidth = preferences.inspectorRatio >= 0
+            ? Math.max(0, Math.min(1, preferences.inspectorRatio)) * span
+            : Math.max(0, Math.min(preferences.inspectorWidth, span))
+    }
+    function revealInspector() {
+        if (inlineInspector.width < 240) resizeInspector(320)
     }
     function jobById(id) {
         const item = controller.queue.getById(id)
@@ -113,7 +132,6 @@ ApplicationWindow {
         themeBox.currentIndex = savedTheme === "light" ? 1 : savedTheme === "dark" ? 2 : 0
         updateTheme()
     }
-    onWidthChanged: if (width >= 1100) inspectorOpen = true
 
     Connections {
         target: root.controller.queue
@@ -229,7 +247,9 @@ ApplicationWindow {
             objectName: "workspaceSplit"
             Layout.fillWidth: true; Layout.fillHeight: true
             orientation: Qt.Horizontal
-            onResizingChanged: if (!resizing && inlineInspector.visible) preferences.inspectorWidth = inlineInspector.width
+            Component.onCompleted: { root.splitReady = true; root.restoreSplit() }
+            onWidthChanged: root.restoreSplit()
+            onResizingChanged: if (!resizing) root.rememberSplit()
             handle: Rectangle {
                 id: divider
                 objectName: "workspaceDivider"
@@ -238,10 +258,43 @@ ApplicationWindow {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Separator
                 Accessible.name: "Resize file details"
-                HoverHandler { cursorShape: Qt.SplitHCursor }
+                HoverHandler { id: dividerHover; cursorShape: Qt.SplitHCursor }
                 ToolTip.visible: SplitHandle.hovered
                 ToolTip.delay: 700
-                ToolTip.text: "Drag to resize. Arrow keys adjust; Home resets."
+                ToolTip.text: "Drag to either edge to collapse a panel. Double-click or Home to reset."
+                // SplitView owns the pointer grab; observe its handle instead of
+                // intercepting mouse events, so resetting never interferes with dragging.
+                property bool handlePressed: SplitHandle.pressed
+                property real pressX: 0
+                property real pressY: 0
+                property real pressedAt: 0
+                property bool dragged: false
+                property real lastClickAt: 0
+                property real lastClickX: 0
+                property real lastClickY: 0
+                onXChanged: if (handlePressed && Math.abs(x - pressX) > Qt.styleHints.startDragDistance) dragged = true
+                onHandlePressedChanged: {
+                    if (handlePressed) {
+                        pressX = x
+                        pressY = dividerHover.point.position.y
+                        pressedAt = Date.now()
+                        dragged = false
+                    } else if (dragged || Date.now() - pressedAt > Qt.styleHints.mousePressAndHoldInterval) {
+                        lastClickAt = 0
+                    } else {
+                        const now = Date.now()
+                        if (lastClickAt > 0 && now - lastClickAt <= Qt.styleHints.mouseDoubleClickInterval
+                                && Math.abs(x - lastClickX) <= Qt.styleHints.startDragDistance
+                                && Math.abs(pressY - lastClickY) <= Qt.styleHints.startDragDistance) {
+                            lastClickAt = 0
+                            Qt.callLater(function() { root.resizeInspector(320) })
+                        } else {
+                            lastClickAt = now
+                            lastClickX = x
+                            lastClickY = pressY
+                        }
+                    }
+                }
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Left) root.resizeInspector(inlineInspector.width + 24)
                     else if (event.key === Qt.Key_Right) root.resizeInspector(inlineInspector.width - 24)
@@ -259,7 +312,9 @@ ApplicationWindow {
                 }
             }
             Frame {
-                SplitView.fillWidth: true; SplitView.minimumWidth: 560
+                objectName: "queuePanel"
+                SplitView.fillWidth: true; SplitView.minimumWidth: 0
+                clip: true
                 background: Rectangle {
                     radius: 20
                     color: root.darkMode ? Qt.rgba(0.11, 0.14, 0.20, 0.80) : Qt.rgba(1, 1, 1, 0.68)
@@ -269,15 +324,27 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     anchors.fill: parent; spacing: 10
-                    RowLayout {
+                    Flickable {
+                        id: queueActions
                         Layout.fillWidth: true
-                        Label { text: "File queue"; font.pixelSize: 18; font.weight: Font.DemiBold }
-                        Label { text: controller.queueCount + " file" + (controller.queueCount === 1 ? "" : "s"); opacity: 0.6 }
-                        Item { Layout.fillWidth: true }
-                        MotionButton { objectName: "selectAllButton"; text: "Select All"; reducedMotion: root.reducedMotion; enabled: root.selectedCount < controller.queueCount; onClicked: root.selectAll() }
-                        MotionButton { text: "Remove"; reducedMotion: root.reducedMotion; destructive: true; enabled: !controller.busy && root.selectedCount > 0; onClicked: root.removeSelection() }
-                        MotionButton { text: "Clear completed"; reducedMotion: root.reducedMotion; enabled: !controller.busy && controller.successCount > 0; onClicked: controller.clearCompleted() }
-                        MotionButton { text: "Details"; reducedMotion: root.reducedMotion; visible: root.width < 1100 && root.selectedId !== ""; onClicked: root.inspectorOpen = true }
+                        Layout.preferredHeight: queueHeader.implicitHeight + 12
+                        contentWidth: queueHeader.implicitWidth
+                        contentHeight: queueHeader.implicitHeight
+                        flickableDirection: Flickable.HorizontalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        ScrollBar.horizontal: ScrollBar { }
+                        RowLayout {
+                            id: queueHeader
+                            width: Math.max(queueActions.width, implicitWidth)
+                            Label { text: "File queue"; font.pixelSize: 18; font.weight: Font.DemiBold }
+                            Label { text: controller.queueCount + " file" + (controller.queueCount === 1 ? "" : "s"); opacity: 0.6 }
+                            Item { Layout.fillWidth: true }
+                            MotionButton { objectName: "selectAllButton"; text: "Select All"; reducedMotion: root.reducedMotion; enabled: root.selectedCount < controller.queueCount; onClicked: root.selectAll() }
+                            MotionButton { text: "Remove"; reducedMotion: root.reducedMotion; destructive: true; enabled: !controller.busy && root.selectedCount > 0; onClicked: root.removeSelection() }
+                            MotionButton { text: "Clear completed"; reducedMotion: root.reducedMotion; enabled: !controller.busy && controller.successCount > 0; onClicked: controller.clearCompleted() }
+                            MotionButton { text: "Details"; reducedMotion: root.reducedMotion; visible: inlineInspector.width < 240 && root.selectedId !== ""; onClicked: root.revealInspector() }
+                        }
                     }
                     Label { text: controller.queueCount ? (root.selectedCount ? root.selectedCount + " selected · Select a file to inspect its results." : "Select a file to inspect its settings and results.") : "Compress and restore files on your device."; opacity: 0.65; Layout.fillWidth: true; elide: Text.ElideRight }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: palette.mid }
@@ -286,6 +353,8 @@ ApplicationWindow {
                         ListView {
                             id: queueView; objectName: "queueView"; anchors.fill: parent; clip: true
                             model: controller.queue; boundsBehavior: Flickable.StopAtBounds
+                            contentWidth: Math.max(width, 340)
+                            flickableDirection: Flickable.AutoFlickDirection
                             activeFocusOnTab: true
                             Keys.onPressed: function(event) {
                                 if (!count) return
@@ -293,7 +362,7 @@ ApplicationWindow {
                                 if (event.key === Qt.Key_Down) currentIndex = Math.min(count - 1, currentIndex + 1)
                                 else if (event.key === Qt.Key_Up) currentIndex = Math.max(0, currentIndex - 1)
                                 else if (event.key === Qt.Key_Space) root.toggleSelection(controller.queue.get(currentIndex).jobId)
-                                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.inspectorOpen = true
+                                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.revealInspector()
                                 else return
                                 root.selectJob(controller.queue.get(currentIndex).jobId)
                                 positionViewAtIndex(currentIndex, ListView.Contain)
@@ -311,21 +380,22 @@ ApplicationWindow {
                                 NumberAnimation { property: "opacity"; to: 0; duration: root.reducedMotion ? 0 : 140 }
                             }
                             delegate: QueueDelegate {
-                                width: queueView.width
+                                width: queueView.contentWidth
                                 controller: root.controller
                                 reducedMotion: root.reducedMotion
                                 darkMode: root.darkMode
                                 keyboardCurrent: queueView.activeFocus && queueView.currentIndex === index
                                 selected: root.selectedIdsList.indexOf(jobId) >= 0
                                 onClicked: { queueView.currentIndex = index; root.toggleSelection(jobId) }
-                                onOpenDetails: { queueView.currentIndex = index; root.selectJob(jobId); root.inspectorOpen = true }
+                                onOpenDetails: { queueView.currentIndex = index; root.selectJob(jobId); root.revealInspector() }
                             }
                             ScrollBar.vertical: ScrollBar { }
+                            ScrollBar.horizontal: ScrollBar { }
                         }
                         ColumnLayout {
                             objectName: "queueEmptyState"
                             anchors.centerIn: parent
-                            width: Math.min(parent.width - 40, 360)
+                            width: Math.max(0, Math.min(parent.width - 40, 360))
                             visible: controller.queueCount === 0
                             spacing: 14
                             FileBadge { visible: queueView.height >= 240; fileName: "files.huf"; darkMode: root.darkMode; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 58; Layout.preferredHeight: 64 }
@@ -362,40 +432,14 @@ ApplicationWindow {
                 id: inlineInspector
                 objectName: "inlineInspector"
                 SplitView.preferredWidth: preferences.inspectorWidth
-                SplitView.minimumWidth: 300
-                SplitView.maximumWidth: Math.max(300, Math.min(640, workspace.width - 576))
-                visible: root.width >= 1100
+                SplitView.minimumWidth: 0
+                SplitView.maximumWidth: Math.max(0, workspace.width - 16)
+                clip: true
                 controller: root.controller; job: root.selectedJob
                 reducedMotion: root.reducedMotion
-                onCloseRequested: root.inspectorOpen = false
+                onCloseRequested: root.resizeInspector(0)
             }
         }
-    }
-
-    Popup {
-        id: inspectorPopup; modal: true; focus: true; anchors.centerIn: Overlay.overlay
-        width: Math.min(root.width - 40, 390); height: Math.min(root.height - 80, 610)
-        visible: root.width < 1100 && root.inspectorOpen && root.selectedJob !== null
-        onClosed: root.inspectorOpen = false
-        background: Rectangle {
-            radius: 20
-            color: root.darkMode ? Qt.rgba(0.12, 0.15, 0.21, 0.94) : Qt.rgba(1, 1, 1, 0.94)
-            border.width: 1
-            border.color: root.darkMode ? Qt.rgba(0.79, 0.85, 1, 0.16) : Qt.rgba(0.22, 0.34, 0.54, 0.16)
-        }
-        enter: Transition {
-            ParallelAnimation {
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: root.reducedMotion ? 0 : 170; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: root.reducedMotion ? 0 : 190; easing.type: Easing.OutCubic }
-            }
-        }
-        exit: Transition {
-            ParallelAnimation {
-                NumberAnimation { property: "opacity"; to: 0; duration: root.reducedMotion ? 0 : 130; easing.type: Easing.InCubic }
-                NumberAnimation { property: "scale"; to: 0.98; duration: root.reducedMotion ? 0 : 130; easing.type: Easing.InCubic }
-            }
-        }
-        Inspector { anchors.fill: parent; controller: root.controller; job: root.selectedJob; reducedMotion: root.reducedMotion; showCloseButton: true; onCloseRequested: inspectorPopup.close() }
     }
 
     footer: ToolBar {

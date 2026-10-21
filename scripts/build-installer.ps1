@@ -5,7 +5,7 @@ param(
     [string]$ISCC,
     [string]$VCRedist,
     [string]$PrerequisiteCache = (Join-Path $env:TEMP 'BitFold-installer-cache'),
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$AppVersion = '1.0.0',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$AppVersion = '1.0.1',
     [version]$MinimumVCRuntime = '14.51.36231.0'
 )
 $ErrorActionPreference = 'Stop'

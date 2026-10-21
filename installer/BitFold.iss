@@ -9,7 +9,7 @@
   #error VCRedist is required
 #endif
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #ifndef MinimumVCRuntime
   #define MinimumVCRuntime "14.51.36231.0"

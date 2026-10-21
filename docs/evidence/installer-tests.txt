@@ -1,4 +1,4 @@
-BitFold offline Windows installer verification — 2026-10-19
+BitFold offline Windows installer verification — 2026-10-21 (1.0.1)
 
 Builder: Inno Setup 7.1.0, downloaded from the official release and signature checked.
 Bundled prerequisite: official Microsoft VC_redist.x64.exe 14.51.36247.0.
@@ -7,7 +7,7 @@ Prerequisite SHA-256: 843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA
 Required minimum runtime for this release: 14.51.36231.0.
 
 PASS: 19 compiled checks of the shared runtime version/exit/restart policy.
-PASS: 7 builder guards: nested output, incomplete package, unsigned prerequisite,
+Retained 2026-10-19 result: 7 builder guards: nested output, incomplete package, unsigned prerequisite,
       insufficient runtime, minimum downgrade, wrong architecture, overwrite.
 PASS: isolated native per-user install into a deeply nested path.
 PASS: every installed package file matches its source SHA-256.
@@ -18,7 +18,7 @@ PASS: uninstall removes app files, both shortcuts, and app registration.
 PASS: uninstall preserves user notes/archive and the shared Microsoft runtime.
 
 An earlier Inno Setup 6 candidate failed the long-path fixture; Inno Setup 7 fixed
-that case. The failed candidate remains outside the repository and is not shipped.
+that case. The failed candidate is not shipped; obsolete candidate binaries were removed during cleanup.
 The sandbox blocked the builder tool's uninstall registry entry; native compiler
 installation and app install/uninstall checks were then run with normal filesystem
 and registry access. No sandbox restriction remains on the checks listed above.

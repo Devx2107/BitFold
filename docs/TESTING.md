@@ -20,8 +20,9 @@ used in these runs. This machine's ignored `CMakeUserPresets.json` supplies the
 | Check | Result and scope |
 |---|---|
 | Latest Release build | Passed |
-| Controller suite | 35 QtTest entries passed; 500 MiB scenario passed separately |
+| Controller suite | 36 QtTest entries passed; opt-in 500 MiB scenario skipped in this regular run (earlier acceptance run retained) |
 | Actual compiled QML suite | 11 entries passed, zero failures/skips |
+| QML interaction suite | 11 entries passed, including full divider travel, collapse, double-click/Home reset, and resizing at 1180/800 pixels |
 | Corpus / independent decoder | 8 files passed byte equality, independent decoding, and SHA-256 |
 | Native packaged startup / CLI restore | Passed with Qt/QML environment variables and development PATH removed |
 | Layout coverage | Latest QML bounds checks at 1180 x 780 and 800 x 600; retained earlier light/dark and native visual inspections |
@@ -32,8 +33,14 @@ used in these runs. This machine's ignored `CMakeUserPresets.json` supplies the
 | Native installer / reinstall / uninstall | Passed in an isolated per-user installation, including long paths, both shortcuts, all package file hashes, native startup, CLI restore, and preservation of user archives |
 | Clean PC / VM without developer tools | Not performed |
 
-The six-bug fix was verified on 2026-10-19. The final CTest run with native
-filesystem permissions passed all three suites. Its regular controller run skips
+The 1.0.1 divider release was verified on 2026-10-21. Its Release build and
+all four CTest suites passed with native filesystem permissions. The divider
+reaches both workspace edges at wide and compact window sizes; either panel can
+collapse while its handle remains reachable. Double-click and Home restore the
+default width. Tests also cover preserving collapsed panels when resizing and
+restoring the saved split when reopening the window.
+
+The six-bug fix was verified on 2026-10-19. Its regular controller run skips
 the opt-in 500 MiB case; that case was subsequently run on its own and passed.
 The HUF1 format and compression algorithm did not change. Platform validation now
 rejects unusable/overlength output names before creating a temporary file.
@@ -51,7 +58,7 @@ changed settings, cancelled retries, and later manual edits taking precedence.
 The QML suite covers file-picker acceptance and batch drops, duplicate filtering,
 special-character filenames, output edits across selection changes, mouse/keyboard
 Start activation, text-field shortcuts, queue keyboard navigation/removal,
-splitter dragging and persisted width, animation frame changes/pause behavior,
+splitter dragging and persisted split ratio, the current solid background,
 and Cancel through the actual button. Both Enter keys, typed-folder draft commits
 with mouse/keyboard Start, preservation of unrelated inspected rows after removal,
 and a rendered 400-file import are covered. Picker/drop events are driven through Qt;
@@ -72,12 +79,12 @@ window imported 400 files in **547 ms**, observing 24 timer callbacks and a maxi
 deduplication and grouped row insertion. Timings are local observations, including
 test polling; they are not guarantees for other disks or network paths.
 
-The final animated-QML cancellation test used a 64 MiB all-byte-values fixture.
+The earlier animated-QML cancellation test used a 64 MiB all-byte-values fixture.
 Cancellation finished in **264 ms**, including the scheduled 250 ms delay before
 clicking Cancel. A 20 ms timer observed 12 callbacks with a maximum **27 ms** gap.
 No final output was published.
 
-The current controller-only 500 MiB acceptance run passed compression, restore, byte
+The retained 2026-10-19 controller-only 500 MiB acceptance run passed compression, restore, byte
 verification, and cancellation. For its highly compressible all-`A` fixture:
 compression took 9,686 ms; total through restore/verification was 14,740 ms; the
 maximum 20 ms timer gap was 30 ms; sampled peak working set was 14,192,640 bytes.
@@ -106,7 +113,7 @@ sandbox result remains labelled incomplete.
 
 ## Deployment acceptance
 
-The recommended shareable artifact is **`BitFold-Setup-1.0.0-x64.exe`** at the
+The recommended shareable artifact is **`BitFold-Setup-1.0.1-x64.exe`** at the
 repository root.
 It contains the complete portable package and the signed Microsoft x64 runtime
 installer. The retained portable package is **`dist/BitFold`**. Local deployment still reports absent
@@ -114,7 +121,7 @@ optional translations and DXC compiler DLLs; local native rendering and startup
 passed. Setup installs its bundled runtime automatically if a sufficient x64
 version is missing. See [INSTALLING.md](INSTALLING.md).
 
-The installer was verified on 2026-10-19 using Inno Setup 7.1.0. The native test
+The 1.0.1 installer was verified on 2026-10-21 using Inno Setup 7.1.0. The native test
 installed every package file into a deeply nested folder, checked all SHA-256
 hashes, verified desktop/Start menu shortcuts and Windows uninstall registration,
 started the native Qt app with development paths removed, round-tripped a file,
@@ -139,6 +146,7 @@ Record OS/runtime versions and results.
 
 ## Screenshots
 
-The native empty-window and processing screenshots are from the actual app. The
+The divider screenshots are rendered QML test fixtures with example filenames;
+they show the two collapsed layouts. The older native empty-window and processing screenshots are from the actual app. The
 completed-details screenshot uses seeded presentation values to inspect layout;
 its displayed sizes are not measured compression results. See the evidence index.

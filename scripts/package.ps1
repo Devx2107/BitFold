@@ -10,7 +10,16 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 if (-not [IO.Path]::IsPathRooted($BuildDir)) { $BuildDir = Join-Path $projectRoot $BuildDir }
 if (-not [IO.Path]::IsPathRooted($Destination)) { $Destination = Join-Path $projectRoot $Destination }
 if (Test-Path -LiteralPath $Destination) { throw 'Choose a fresh packaging directory; existing packages are never deleted.' }
-$exe = Join-Path $BuildDir 'Release/HuffmanTool.exe'
+$binaryDir = Join-Path $BuildDir 'Release'
+if (-not (Test-Path -LiteralPath (Join-Path $binaryDir 'HuffmanTool.exe'))) {
+    $cache = Join-Path $BuildDir 'CMakeCache.txt'
+    if (-not (Test-Path -LiteralPath $cache) -or
+        -not (Select-String -LiteralPath $cache -Pattern '^CMAKE_BUILD_TYPE:STRING=Release$' -Quiet)) {
+        throw 'Use a Release build: a Release/ subfolder or a single-configuration Release build.'
+    }
+    $binaryDir = $BuildDir
+}
+$exe = Join-Path $binaryDir 'HuffmanTool.exe'
 $deploy = Join-Path $QtRoot 'bin/windeployqt.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'Build the Release GUI first.' }
 if (-not (Test-Path -LiteralPath $deploy)) { throw 'QtRoot must point to the matching MSVC x64 Qt kit.' }
@@ -27,7 +36,7 @@ try {
 } finally {
     $env:PATH = $originalPath
 }
-Copy-Item -LiteralPath (Join-Path $BuildDir 'Release/bitfold_cli.exe') -Destination $Destination
+Copy-Item -LiteralPath (Join-Path $binaryDir 'bitfold_cli.exe') -Destination $Destination
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination $Destination
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md') -Destination $Destination
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination $Destination -Recurse
@@ -40,7 +49,7 @@ if (Test-Path -LiteralPath (Join-Path $QtRoot 'sbom')) {
     Copy-Item -LiteralPath (Join-Path $QtRoot 'sbom') -Destination (Join-Path $Destination 'qt-sbom') -Recurse
 }
 @'
-BitFold 1.0 — Windows x64
+BitFold 1.0.1 — Windows x64
 
 Start HuffmanTool.exe. Keep every file and subfolder in this package together.
 If Microsoft runtime DLLs are missing, install the official supported x64 Visual

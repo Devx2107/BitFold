@@ -1,0 +1,13 @@
+Test project C:/Users/DevX/Documents/Codex/2026-10-17/plan-huffman-compression-tool-c-and/work/build-current
+    Start 1: huffman_tests
+1/4 Test #1: huffman_tests ....................   Passed    0.15 sec
+    Start 2: gui_tests
+2/4 Test #2: gui_tests ........................   Passed   16.16 sec
+    Start 3: qml_ui_tests
+3/4 Test #3: qml_ui_tests .....................   Passed    6.88 sec
+    Start 4: quick_tests
+4/4 Test #4: quick_tests ......................   Passed    7.77 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =  31.02 sec
