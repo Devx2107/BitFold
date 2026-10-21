@@ -350,6 +350,24 @@ private slots:
     void modelCarriesInspectorResults() {
         QTemporaryDir dir; const auto source=dir.filePath("one.txt"); QVERIFY(write(source,"hello")); BatchController controller; controller.addFiles({source}); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000); controller.start(); QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000); const auto job=controller.queue()->get(0); QCOMPARE(job["state"].toString(),QString("Completed")); QVERIFY(job["originalBytes"].toULongLong()>0); QVERIFY(job["detail"].toString().contains("Saved to:"));
     }
+    void overallProgressDoesNotDoubleCountCompletedFiles() {
+        QTemporaryDir dir;
+        const auto first = dir.filePath("first.txt"), second = dir.filePath("second.txt");
+        QVERIFY(write(first, "first")); QVERIFY(write(second, "second"));
+        BatchController controller; controller.addFiles({first, second});
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(), 10000);
+        int previous = 0;
+        connect(&controller, &BatchController::stateChanged, this, [&] {
+            const int progress = controller.overallProgress();
+            QVERIFY2(progress >= previous, "Progress moved backwards between files");
+            QVERIFY2(progress <= 100, "Completed file progress was counted twice");
+            previous = progress;
+        });
+        controller.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 10000);
+        QCOMPARE(controller.successCount(), 2);
+        QCOMPARE(controller.overallProgress(), 100);
+    }
     void closeWaitsForCancellation() {
         QTemporaryDir dir; const auto source=dir.filePath("large.bin"); QVERIFY(write(source,QByteArray(32*1024*1024,'A')));
         BatchController controller; controller.addFiles({source}); QTRY_VERIFY_WITH_TIMEOUT(!controller.preparing(),10000); QSignalSpy closed(&controller,&BatchController::closeReady);

@@ -14,7 +14,7 @@ ApplicationWindow {
     minimumWidth: 800
     minimumHeight: 600
     visible: false
-    title: "BitFold"
+    title: "BitFold Installer"
     property string selectedId: ""
     property var selectedJob: null
     property bool inspectorOpen: width >= 1100
@@ -62,6 +62,12 @@ ApplicationWindow {
         selectedIdsList = next
         selectJob(id)
     }
+    function selectAll() {
+        let ids = []
+        for (let i = 0; i < controller.queueCount; ++i)
+            ids.push(controller.queue.get(i).jobId)
+        selectedIdsList = ids
+    }
     function removeSelection() {
         controller.remove(selectedIdsList)
         selectedIdsList = []
@@ -96,12 +102,9 @@ ApplicationWindow {
     palette.disabled.buttonText: darkMode ? "#7f8b9e" : "#8991a0"
     palette.disabled.text: darkMode ? "#7f8b9e" : "#8991a0"
 
-    background: AmbientBackground {
-        id: ambient
-        objectName: "ambientBackground"
-        darkMode: root.darkMode
-        motionEnabled: root.motionActive
-        processing: controller.busy
+    background: Rectangle {
+        objectName: "windowBackground"
+        color: root.color
     }
 
     Component.onCompleted: {
@@ -139,7 +142,7 @@ ApplicationWindow {
     FileDialog {
         id: filesDialog
         objectName: "filesDialog"
-        title: "Add files to BitFold"
+        title: "Add files to BitFold Installer"
         fileMode: FileDialog.OpenFiles
         onAccepted: controller.addUrls(selectedFiles)
     }
@@ -160,8 +163,8 @@ ApplicationWindow {
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: 28; spacing: 14
             Image { source: Qt.resolvedUrl("../../resources/bitfold.png"); Layout.preferredWidth: 34; Layout.preferredHeight: 34; smooth: true; mipmap: true }
-            Label { text: "BitFold"; font.pixelSize: 25; font.weight: Font.DemiBold }
-            Label { text: "Lossless file compression"; visible: root.width >= 1000; opacity: 0.65; Layout.alignment: Qt.AlignVCenter }
+            Label { text: "BitFold Installer"; font.pixelSize: 25; font.weight: Font.DemiBold }
+            Label { text: "Lossless file compression"; visible: root.width >= 1050; opacity: 0.65; Layout.alignment: Qt.AlignVCenter }
             Item { Layout.fillWidth: true }
             MotionButton {
                 text: "Add files"
@@ -187,11 +190,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: controller.canStart; onActivated: root.startBatch() }
     Shortcut { sequence: "Alt+C"; onActivated: controller.cancel() }
     Shortcut { sequence: "Delete"; enabled: !root.textEditing && !controller.busy; onActivated: root.removeSelection() }
-    Shortcut { sequence: "Ctrl+A"; enabled: !root.textEditing; onActivated: {
-        let ids = []
-        for (let i = 0; i < controller.queueCount; ++i) ids.push(controller.queue.get(i).jobId)
-        root.selectedIdsList = ids
-    } }
+    Shortcut { sequence: "Ctrl+A"; enabled: !root.textEditing; onActivated: root.selectAll() }
 
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
@@ -275,6 +274,7 @@ ApplicationWindow {
                         Label { text: "File queue"; font.pixelSize: 18; font.weight: Font.DemiBold }
                         Label { text: controller.queueCount + " file" + (controller.queueCount === 1 ? "" : "s"); opacity: 0.6 }
                         Item { Layout.fillWidth: true }
+                        MotionButton { objectName: "selectAllButton"; text: "Select All"; reducedMotion: root.reducedMotion; enabled: root.selectedCount < controller.queueCount; onClicked: root.selectAll() }
                         MotionButton { text: "Remove"; reducedMotion: root.reducedMotion; destructive: true; enabled: !controller.busy && root.selectedCount > 0; onClicked: root.removeSelection() }
                         MotionButton { text: "Clear completed"; reducedMotion: root.reducedMotion; enabled: !controller.busy && controller.successCount > 0; onClicked: controller.clearCompleted() }
                         MotionButton { text: "Details"; reducedMotion: root.reducedMotion; visible: root.width < 1100 && root.selectedId !== ""; onClicked: root.inspectorOpen = true }
@@ -400,6 +400,7 @@ ApplicationWindow {
 
     footer: ToolBar {
         implicitHeight: 120
+        leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
         background: Rectangle {
             color: root.darkMode ? Qt.rgba(0.10, 0.12, 0.17, 0.82) : Qt.rgba(1, 1, 1, 0.72)
             border.width: 1
@@ -407,7 +408,7 @@ ApplicationWindow {
             Behavior on color { ColorAnimation { duration: root.reducedMotion ? 0 : 220 } }
         }
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: 16; spacing: 8
+            anchors.fill: parent; anchors.margins: 16; anchors.leftMargin: 28; anchors.rightMargin: 28; spacing: 8
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
                 StatusPill { state: controller.busy ? "Processing" : controller.failedCount ? "Failed" : controller.cancelledCount && !controller.pendingCount ? "Cancelled" : controller.successCount && !controller.pendingCount ? "Completed" : "Queued"; text: controller.busy ? "Working" : controller.failedCount ? "Needs attention" : controller.cancelledCount && !controller.pendingCount ? "Stopped" : controller.successCount && !controller.pendingCount ? "Complete" : "Ready"; darkMode: root.darkMode; reducedMotion: root.reducedMotion }
@@ -415,10 +416,13 @@ ApplicationWindow {
                 Label { visible: controller.busy; text: root.elapsedSeconds + "s elapsed"; opacity: 0.6; font.pixelSize: 12 }
                 Label { text: (controller.preparing ? controller.preparationProgress : controller.overallProgress) + "%"; opacity: 0.7; font.weight: Font.DemiBold }
             }
-                ProgressTrack {
+                FullWidthProgressBar {
                     objectName: "overallProgressBar"
-                    value: controller.preparing ? controller.preparationProgress : controller.overallProgress; Layout.fillWidth: true; Layout.preferredHeight: 6
-                    busy: controller.busy; reducedMotion: root.reducedMotion; darkMode: root.darkMode; animationActive: root.motionActive
+                    from: 0; to: 100
+                    value: controller.preparing ? controller.preparationProgress : controller.overallProgress
+                    Layout.fillWidth: true; Layout.preferredHeight: 6
+                    reducedMotion: root.reducedMotion
+                    Accessible.name: "Overall batch progress"
                 }
             RowLayout {
             Layout.fillWidth: true; spacing: 10

@@ -11,6 +11,7 @@ int main(int argc, char* argv[]) {
     QQuickStyle::setFallbackStyle("Fusion");
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName("BitFold");
+    QGuiApplication::setApplicationDisplayName("BitFold Installer");
     QGuiApplication::setApplicationVersion("1.0.0");
     QGuiApplication::setOrganizationName("BitFold");
     QSettings settings;

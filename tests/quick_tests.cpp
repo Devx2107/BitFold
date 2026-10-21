@@ -301,7 +301,7 @@ private slots:
         for(const auto& warning:warnings) qWarning().noquote()<<warning.toString();
         QVERIFY2(warnings.isEmpty(),"File intake emitted QML runtime warnings");
     }
-    void splitterDragAndAmbientMotion() {
+    void splitterDragAndStaticBackground() {
         BatchController controller;
         QQmlApplicationEngine engine;
         QList<QQmlError> warnings;
@@ -326,20 +326,14 @@ private slots:
         handle->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Right);
         QTRY_VERIFY(inspector->width()<dragged-20);
         QTest::keyClick(window,Qt::Key_Home); QTRY_COMPARE(qRound(inspector->width()),320);
-        auto* background=window->findChild<QQuickItem*>("ambientBackground"); QVERIFY(background);
-        window->setProperty("reducedMotion",true); QTest::qWait(30);
-        QVERIFY(!background->property("motionEnabled").toBool());
-        // Exercise the animation independently of offscreen application activation.
-        background->setProperty("motionEnabled",true);
-        const double initial=background->property("phase").toDouble();
+        auto* background=window->findChild<QQuickItem*>("windowBackground"); QVERIFY(background);
+        window->setProperty("reducedMotion",true); QTest::qWait(220);
+        QCOMPARE(background->property("color"),window->property("color"));
+        QVERIFY(background->childItems().isEmpty());
         const auto firstFrame=window->grabWindow(); QVERIFY(!firstFrame.isNull());
-        QTest::qWait(180); QVERIFY(background->property("phase").toDouble()>initial);
-        QVERIFY(window->grabWindow()!=firstFrame);
+        QTest::qWait(180); QCOMPARE(window->grabWindow(),firstFrame);
         const auto screenshot=qEnvironmentVariable("BITFOLD_QUICK_SCREENSHOT");
-        if (!screenshot.isEmpty()) QVERIFY(window->grabWindow().save(screenshot+"fluid.png"));
-        background->setProperty("motionEnabled",false); QTest::qWait(40);
-        const double paused=background->property("phase").toDouble();
-        QTest::qWait(80); QCOMPARE(background->property("phase").toDouble(),paused);
+        if (!screenshot.isEmpty()) QVERIFY(window->grabWindow().save(screenshot+"static.png"));
         window->resize(800,600); QTest::qWait(50); QVERIFY(!inspector->isVisible());
         window->resize(1180,780); QTest::qWait(50); QVERIFY(inspector->isVisible());
         QCOMPARE(qRound(inspector->width()),320);
@@ -363,10 +357,9 @@ private slots:
         const auto job=controller.queue()->get(0);
         QVERIFY(QMetaObject::invokeMethod(window,"selectJob",Q_ARG(QVariant,job["jobId"])));
         window->resize(1180,780); window->show(); window->setProperty("reducedMotion",false); QTest::qWait(100);
-        auto* background=window->findChild<QQuickItem*>("ambientBackground"); QVERIFY(background);
-        background->setProperty("motionEnabled",true);
+        auto* background=window->findChild<QQuickItem*>("windowBackground"); QVERIFY(background);
+        QCOMPARE(background->property("color"),window->property("color"));
         auto* progress=window->findChild<QQuickItem*>("overallProgressBar"); QVERIFY(progress);
-        progress->setProperty("animationActive",true);
         auto* start=window->findChild<QQuickItem*>("startButton"); QVERIFY(start);
         auto* cancel=window->findChild<QQuickItem*>("cancelButton"); QVERIFY(cancel);
         QElapsedTimer clock; clock.start(); qint64 previous=0, maximumGap=0; int ticks=0;

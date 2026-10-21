@@ -47,13 +47,14 @@ if(HUFFMAN_BUILD_GUI)
     VERSION 1.0
     QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml gui/qml/AmbientBackground.qml
       gui/qml/MotionButton.qml gui/qml/FileBadge.qml gui/qml/StatusPill.qml gui/qml/ProgressTrack.qml
+      gui/qml/FullWidthProgressBar.qml
     RESOURCES resources/bitfold.png)
   target_link_libraries(HuffmanTool PRIVATE huffman_core Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
   target_include_directories(HuffmanTool PRIVATE resources)
   bitfold_warnings(HuffmanTool)
   install(TARGETS HuffmanTool RUNTIME DESTINATION .)
   if(BUILD_TESTING)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Test QuickTest)
     qt_add_executable(gui_tests tests/gui_tests.cpp gui/BatchController.cpp gui/BatchController.h
       gui/Preparation.cpp gui/Preparation.h gui/Worker.cpp gui/Worker.h resources/resources.qrc)
     target_include_directories(gui_tests PRIVATE gui)
@@ -61,13 +62,24 @@ if(HUFFMAN_BUILD_GUI)
     bitfold_warnings(gui_tests)
     add_test(NAME gui_tests COMMAND gui_tests -o gui-test-results.txt,txt)
     set_tests_properties(gui_tests PROPERTIES TIMEOUT 180)
+    qt_add_executable(qml_ui_tests tests/qml_ui_tests.cpp)
+    # Tests load QML from the source tree and resolve the shared kit's imports at runtime.
+    # Avoid scanning the entire checkout, including any locally installed Qt SDK.
+    set_target_properties(qml_ui_tests PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    target_link_libraries(qml_ui_tests PRIVATE Qt6::QuickTest Qt6::QuickControls2)
+    target_compile_definitions(qml_ui_tests PRIVATE
+      QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
+    bitfold_warnings(qml_ui_tests)
+    add_test(NAME qml_ui_tests COMMAND qml_ui_tests)
+    set_tests_properties(qml_ui_tests PROPERTIES TIMEOUT 60 ENVIRONMENT
+      "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     # The kit's DLLs must be available to test binaries without editing the global PATH.
     get_target_property(qt_qmake Qt6::qmake IMPORTED_LOCATION)
     get_filename_component(qt_bin "${qt_qmake}" DIRECTORY)
     # Keep offscreen tests working even when windeployqt has staged native plugins
     # beside the executable in the same build directory.
     get_filename_component(qt_plugins "${qt_bin}/../plugins" ABSOLUTE)
-    set_tests_properties(gui_tests PROPERTIES ENVIRONMENT_MODIFICATION
+    set_tests_properties(gui_tests qml_ui_tests PROPERTIES ENVIRONMENT_MODIFICATION
       "PATH=path_list_prepend:${qt_bin};QT_PLUGIN_PATH=path_list_prepend:${qt_plugins}")
     qt_add_executable(quick_tests tests/quick_tests.cpp gui/BatchController.cpp gui/BatchController.h
       gui/Preparation.cpp gui/Preparation.h gui/Worker.cpp gui/Worker.h)
@@ -75,6 +87,7 @@ if(HUFFMAN_BUILD_GUI)
       OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml-tests/BitFoldTest"
       QML_FILES gui/qml/Main.qml gui/qml/Inspector.qml gui/qml/QueueDelegate.qml gui/qml/AmbientBackground.qml
         gui/qml/MotionButton.qml gui/qml/FileBadge.qml gui/qml/StatusPill.qml gui/qml/ProgressTrack.qml
+        gui/qml/FullWidthProgressBar.qml
       RESOURCES resources/bitfold.png)
     target_include_directories(quick_tests PRIVATE gui)
     target_link_libraries(quick_tests PRIVATE huffman_core Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Test)

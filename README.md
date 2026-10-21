@@ -2,6 +2,7 @@
 
 A Windows desktop tool for compressing and restoring individual files with Huffman
 coding. The engine uses plain C++17; the interface uses Qt 6 Quick/QML.
+The desktop window is titled **BitFold Installer** and uses a solid background.
 
 ## Run the app
 
@@ -26,6 +27,9 @@ is available there.
 2. Choose **Compress**, **Restore**, or **Auto-detect each file**.
 3. Leave the output folder empty to save beside each source, or choose a folder.
 4. Click **Start batch**. Select a file to inspect its output path and results.
+
+Use **Select All** or **Ctrl+A** to select the entire queue. Only each file's
+**Select** button highlights; related information retains its neutral appearance.
 
 - Each input produces its own output; a batch is not a multi-file archive.
 - Existing files are never overwritten. Numbered copies keep their extensions:
@@ -67,6 +71,7 @@ Right to adjust its width, or Home to reset it.
 
 Requires Windows x64, C++17, CMake 3.22+, and Qt 6.8+ with Quick, Quick Controls, and
 Quick Dialogs. Use the matching **MSVC 2022 x64 Qt kit** with an MSVC compiler.
+Test builds also require Qt Test and Qt Quick Test.
 
 From a Visual Studio 2022 Developer PowerShell:
 
